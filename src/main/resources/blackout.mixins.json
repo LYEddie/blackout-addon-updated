@@ -23,7 +23,8 @@
     "ExplosionMixin",
     "HeldItemRendererMixin",
     "LivingEntityRendererMixin",
-    "PlayerEntityMixin"
+    "PlayerEntityMixin",
+    "ProfileMixin"
   ],
   "injectors": {
     "defaultRequire": 1
