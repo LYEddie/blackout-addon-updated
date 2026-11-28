@@ -15,6 +15,7 @@
     "ModulesScreenMixin",
     "MultiPlayerGameModeMixin",
     "PlayerMixin",
+    "ProfileMixin",
     "SystemsMixin",
     "TabsMixin",
     "accessor.BlockBehaviourPropertiesAccessor",
