@@ -3,33 +3,31 @@
   "package": "kassuk.addon.blackout.mixins",
   "compatibilityLevel": "JAVA_25",
   "client": [
+    "ClientCommonPacketListenerImplMixin",
+    "ClientPacketListenerMixin",
+    "ConnectionMixin",
+    "EntityMixin",
+    "FirstPersonHandsAndItemsRendererMixin",
+    "FogRendererMixin",
+    "LivingEntityMixin",
+    "LivingEntityRendererMixin",
+    "LocalPlayerMixin",
+    "ModulesScreenMixin",
+    "MultiPlayerGameModeMixin",
+    "PlayerMixin",
     "SystemsMixin",
     "TabsMixin",
-    "ModulesScreenMixin",
-    "accessor.MinecraftAccessor",
     "accessor.BlockBehaviourPropertiesAccessor",
+    "accessor.ClientboundEntityEventPacketAccessor",
     "accessor.ClientboundMoveEntityPacketAccessor",
     "accessor.ClientboundRotateHeadPacketAccessor",
-    "accessor.ClientboundEntityEventPacketAccessor",
-    "accessor.ServerboundMovePlayerPacketAccessor",
-    "accessor.ClipContextAccessor",
     "accessor.ClientboundSetCameraPacketAccessor",
-    "accessor.ServerboundTeleportToEntityPacketAccessor",
-    "FogRendererMixin",
-    "ClientCommonPacketListenerImplMixin",
-    "LocalPlayerMixin",
-    "MultiPlayerGameModeMixin",
-    "EntityMixin",
-    "ClientPacketListenerMixin",
-    "FirstPersonHandsAndItemsRendererMixin",
-    "LivingEntityRendererMixin",
-    "LivingEntityMixin",
-    "PlayerMixin"
+    "accessor.ClipContextAccessor",
+    "accessor.MinecraftAccessor",
+    "accessor.ServerboundMovePlayerPacketAccessor",
+    "accessor.ServerboundTeleportToEntityPacketAccessor"
   ],
   "injectors": {
     "defaultRequire": 1
-  },
-  "mixins": [
-    "ConnectionMixin"
-  ]
+  }
 }
