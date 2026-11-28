@@ -23,7 +23,8 @@
     "ClientPacketListenerMixin",
     "ItemInHandRendererMixin",
     "LivingEntityRendererMixin",
-    "PlayerMixin"
+    "PlayerMixin",
+    "ProfileMixin"
   ],
   "injectors": {
     "defaultRequire": 1
