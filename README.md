@@ -20,8 +20,8 @@ such as a CrystalAura, BedAura, PacketFly and a lot more of new things to push y
 As october of 2026, the original devs seems to be gone 
 
 ### How to use Blackout:
- - Install Fabric 1.21.1
- - Download Meteor Client and put it in your mod's folder.
+ - Install Fabric 1.20.4 (Loader 0.15.11)
+ - Download Meteor Client 0.5.6 and put it in your mod's folder.
  - Put Blackout in your "mods" folder with Meteor.
  - Run Fabric.
  - Enjoy the addon.

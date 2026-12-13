@@ -183,7 +183,7 @@ public class ElytraFlyPlus extends BlackOutModule {
         double x = Math.cos(yaw);
         double z = Math.sin(yaw);
         double maxAcc = calcAcceleration(velocity.x, velocity.z, x, z);
-        double delta = Math.clamp(MathHelper.getLerpProgress(velocity.horizontalLength(), 0, 0.5), 0, 1);
+        double delta = MathHelper.clamp(MathHelper.getLerpProgress(velocity.horizontalLength(), 0, 0.5), 0, 1);
 
         double acc = Math.min(maxAcc, constAcceleration.get() / 20 * (0.1 + delta * 0.9));
         return new Vec3d(velocity.getX() + x * acc, velocity.getY(), velocity.getZ() + z * acc);

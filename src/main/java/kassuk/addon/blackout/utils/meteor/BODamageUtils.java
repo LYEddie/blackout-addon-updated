@@ -18,17 +18,14 @@ import meteordevelopment.meteorclient.utils.entity.fakeplayer.FakePlayerEntity;
 import meteordevelopment.orbit.EventHandler;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
-import net.minecraft.component.type.ItemEnchantmentsComponent;
-import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.enchantment.Enchantments;
 import net.minecraft.entity.*;
 import net.minecraft.entity.attribute.EntityAttributes;
+import net.minecraft.entity.attribute.EntityAttributeInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtList;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.*;
@@ -41,12 +38,38 @@ import net.minecraft.world.RaycastContext;
 import net.minecraft.world.explosion.Explosion;
 import org.apache.commons.lang3.mutable.MutableInt;
 
-import java.util.Objects;
 
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 
 public class BODamageUtils {
     public static RaycastContext raycastContext;
+
+    public static float getAttackDamage(PlayerEntity attacker, LivingEntity target, ItemStack weapon) {
+        EntityAttributeInstance original = attacker.getAttributeInstance(EntityAttributes.GENERIC_ATTACK_DAMAGE);
+        EntityAttributeInstance damageAttribute = new EntityAttributeInstance(EntityAttributes.GENERIC_ATTACK_DAMAGE, attribute -> {});
+        damageAttribute.setBaseValue(original.getBaseValue());
+        original.getModifiers().forEach(damageAttribute::addTemporaryModifier);
+        // Replace the held weapon's damage modifier without changing the player's attributes.
+        attacker.getMainHandStack().getAttributeModifiers(EquipmentSlot.MAINHAND)
+            .get(EntityAttributes.GENERIC_ATTACK_DAMAGE).forEach(modifier -> damageAttribute.removeModifier(modifier.getId()));
+        weapon.getAttributeModifiers(EquipmentSlot.MAINHAND).get(EntityAttributes.GENERIC_ATTACK_DAMAGE)
+            .forEach(modifier -> {
+                damageAttribute.removeModifier(modifier.getId());
+                damageAttribute.addTemporaryModifier(modifier);
+            });
+
+        float charge = attacker.getAttackCooldownProgress(0.5f);
+        float damage = (float) damageAttribute.getValue() * (0.2f + charge * charge * 0.8f);
+        float enchantDamage = EnchantmentHelper.getAttackDamage(weapon, target.getGroup()) * charge;
+        if (charge > 0.9f && attacker.fallDistance > 0 && !attacker.isOnGround() && !attacker.isClimbing()
+            && !attacker.isTouchingWater() && !attacker.hasStatusEffect(StatusEffects.BLINDNESS) && !attacker.hasVehicle()) {
+            damage *= 1.5f;
+        }
+        damage = meteordevelopment.meteorclient.utils.entity.DamageUtils.calculateReductions(
+            damage + enchantDamage, target, mc.world.getDamageSources().playerAttack(attacker));
+        if (EnchantmentHelper.getLevel(Enchantments.FIRE_ASPECT, weapon) > 0 && !target.hasStatusEffect(StatusEffects.FIRE_RESISTANCE)) damage++;
+        return damage;
+    }
 
     @PreInit
     public static void init() {
@@ -113,15 +136,8 @@ public class BODamageUtils {
         for (ItemStack stack : equipment) {
             if (stack.isEmpty()) continue;
 
-            ItemEnchantmentsComponent enchantments = stack.getEnchantments();
-
-            enchantments.getEnchantments().stream().forEach(entry -> {
-                int level = enchantments.getLevel(entry);
-                if (entry.matchesId(Enchantments.PROTECTION.getValue()))
-                    mint.add(level);
-                else if (explosion && entry.matchesId(Enchantments.BLAST_PROTECTION.getValue()))
-                    mint.add(level * 2);
-            });
+            mint.add(EnchantmentHelper.getLevel(Enchantments.PROTECTION, stack));
+            if (explosion) mint.add(EnchantmentHelper.getLevel(Enchantments.BLAST_PROTECTION, stack) * 2);
         }
 
         return mint.intValue();

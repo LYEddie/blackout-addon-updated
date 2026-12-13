@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - 'port_*'
+      - 'backport_*'
   workflow_dispatch:
 
 permissions:
@@ -16,7 +17,7 @@ concurrency:
 
 jobs:
   build-and-release:
-    if: github.ref_type == 'branch' && (github.ref_name == 'main' || startsWith(github.ref_name, 'port_'))
+    if: github.ref_type == 'branch' && (github.ref_name == 'main' || startsWith(github.ref_name, 'port_') || startsWith(github.ref_name, 'backport_'))
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -48,12 +49,12 @@ jobs:
           [[ "$MC" =~ ^[0-9]+(\.[0-9]+){1,2}$ ]] || { echo 'Invalid minecraft_version'; exit 1; }
           [[ "$MOD" =~ ^[A-Za-z0-9][A-Za-z0-9.+-]*$ ]] || { echo 'Invalid mod_version'; exit 1; }
 
-          if [[ "$GITHUB_REF_NAME" == port_* ]]; then
-            BRANCH_MC="${GITHUB_REF_NAME#port_}"
+          if [[ "$GITHUB_REF_NAME" == port_* || "$GITHUB_REF_NAME" == backport_* ]]; then
+            BRANCH_MC="${GITHUB_REF_NAME#*port_}"
             [[ "${BRANCH_MC//_/.}" == "$MC" ]] || { echo 'Branch and Minecraft versions differ'; exit 1; }
           fi
 
-          if (( ${MC%%.*} >= 26 )); then JAVA=25; else JAVA=21; fi
+          if (( ${MC%%.*} >= 26 )); then JAVA=25; elif [[ "$MC" == 1.20.* ]]; then JAVA=17; else JAVA=21; fi
           TAG="mc${MC}-latest"
           JAR="blackout-addon-${MOD}-mc${MC}.jar"
 

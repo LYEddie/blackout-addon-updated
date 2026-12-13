@@ -24,8 +24,7 @@ import meteordevelopment.meteorclient.utils.player.InvUtils;
 import meteordevelopment.orbit.EventHandler;
 import meteordevelopment.orbit.EventPriority;
 import net.minecraft.client.gui.screen.DeathScreen;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.PotionContentsComponent;
+import net.minecraft.potion.PotionUtil;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.player.PlayerEntity;
@@ -499,7 +498,7 @@ public class AutoPvp extends BlackOutModule {
     }
 
     private boolean isSpeed(ItemStack stack) {
-        for (StatusEffectInstance instance : stack.getOrDefault(DataComponentTypes.POTION_CONTENTS, PotionContentsComponent.DEFAULT).getEffects()) {
+        for (StatusEffectInstance instance : PotionUtil.getPotionEffects(stack)) {
             if (instance.getEffectType() == StatusEffects.SPEED)
                 return true;
         }

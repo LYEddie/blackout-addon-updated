@@ -79,7 +79,7 @@ public class FeetESP extends BlackOutModule {
             if (!other.get() && player != mc.player && !Friends.get().isFriend(player)) return;
             if (!self.get() && mc.player == player) return;
 
-            float tickDelta = mc.getRenderTickCounter().getTickDelta(true);
+            float tickDelta = mc.getTickDelta();
             render(event, new Vec3d(
                 MathHelper.lerp(tickDelta, player.prevX, player.getX()),
                 MathHelper.lerp(tickDelta, player.prevY, player.getY()),

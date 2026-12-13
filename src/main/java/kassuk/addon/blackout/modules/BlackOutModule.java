@@ -97,7 +97,7 @@ public class BlackOutModule extends Module {
 
     public void useItem(Hand hand) {
         SettingUtils.swing(SwingState.Pre, SwingType.Using, hand);
-        sendSequenced(s -> new PlayerInteractItemC2SPacket(hand, s, Managers.ROTATION.lastDir[0], Managers.ROTATION.lastDir[1]));
+        sendSequenced(s -> new PlayerInteractItemC2SPacket(hand, s));
         SettingUtils.swing(SwingState.Post, SwingType.Using, hand);
     }
 

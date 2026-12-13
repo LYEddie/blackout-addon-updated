@@ -192,11 +192,11 @@ public class TargetHud extends HudElement {
         renderer.end();
         context.draw();
         var matrices = RenderSystem.getModelViewStack();
-        matrices.pushMatrix();
+        matrices.push();
         matrices.translate((float) (x + (1 - animation) * getWidth() / 2),
             (float) (y + (1 - animation) * getHeight() / 2), 0);
         matrices.scale((float) (animation * scale.get()), (float) (animation * scale.get()), 1);
-        matrices.rotateZ((float) Math.toRadians(tilt));
+        matrices.multiply(net.minecraft.util.math.RotationAxis.POSITIVE_Z.rotationDegrees((float) tilt));
         RenderSystem.applyModelViewMatrix();
         renderer.begin(context);
         try {
@@ -210,7 +210,7 @@ public class TargetHud extends HudElement {
                 renderer.end();
                 context.draw();
             } finally {
-                matrices.popMatrix();
+                matrices.pop();
                 RenderSystem.applyModelViewMatrix();
                 renderer.begin(context);
             }
@@ -224,7 +224,7 @@ public class TargetHud extends HudElement {
         renderer.text(Math.round(renderPing) + "ms", 60, 30, textColor.get(), false, fontScale(0.5));
         String health = String.valueOf(Math.round(renderHealth * 10) / 10f);
         renderer.text(health, 20, 81 - renderer.textHeight(false, fontScale(0.5)) / 2, textColor.get(), false, fontScale(0.5));
-        float barAnimation = MathHelper.lerp(mc.getRenderTickCounter().getTickDelta(true) / 10, lastHp, renderHealth);
+        float barAnimation = MathHelper.lerp(mc.getTickDelta() / 10, lastHp, renderHealth);
         double barStart = Math.max(renderer.textWidth(health, false, fontScale(0.5)), renderer.textWidth("36.0", false, fontScale(0.5))) + 28;
         if (barAnimation > 0) {
             RoundedRenderer2D.quadRounded(Renderer2D.COLOR, barStart - 3, 77,

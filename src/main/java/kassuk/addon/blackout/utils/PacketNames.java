@@ -11,7 +11,10 @@ import kassuk.addon.blackout.mixins.accessor.NbtCompoundAccessor;
 import kassuk.addon.blackout.mixins.accessor.PlayerInteractEntityC2SPacketAccessor;
 import net.minecraft.advancement.AdvancementEntry;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.map.MapDecoration;
+import net.minecraft.item.map.MapIcon;
+import kassuk.addon.blackout.mixins.accessor.MapUpdateS2CPacketAccessor;
+import kassuk.addon.blackout.mixins.accessor.RemoveEntityStatusEffectS2CPacketAccessor;
+import net.minecraft.registry.Registries;
 import net.minecraft.item.map.MapState;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.c2s.common.*;
@@ -36,7 +39,7 @@ import net.minecraft.server.ServerMetadata;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.village.TradedItem;
+
 
 import java.util.*;
 import java.util.function.Function;
@@ -57,34 +60,34 @@ public class PacketNames {
         // common
         c2s(ClientOptionsC2SPacket.class, "ClientOptions", packet -> "language: " + packet.options().language() + " allowsServerListing: " + packet.options().allowsServerListing() + " chatColorsEnabled: " + packet.options().chatColorsEnabled() + " chatVisibility: " + packet.options().chatVisibility() + " filtersText: " + packet.options().filtersText() + " mainArm: " + packet.options().mainArm().name() + " playerModelParts: " + packet.options().playerModelParts() + " viewDistance: " + packet.options().viewDistance());
         c2s(CommonPongC2SPacket.class, "CommonPong", packet -> "parameter: " + packet.getParameter());
-        c2s(CustomPayloadC2SPacket.class, "CustomPayload", packet -> "identifier: " + packet.payload().getId().id().toString());
+        c2s(CustomPayloadC2SPacket.class, "CustomPayload", packet -> "identifier: " + packet.payload().id().toString());
         c2s(KeepAliveC2SPacket.class, "KeepAlive", packet -> "id: " + packet.getId());
         c2s(ResourcePackStatusC2SPacket.class, "ResourcePackStatus", packet -> "id: " + packet.id().toString() + " status: " + packet.status().name());
 
         // config
-        c2s(ReadyC2SPacket.class, "Ready", packet -> "transitionsNetworkState: " + packet.transitionsNetworkState());
+        c2s(ReadyC2SPacket.class, "Ready");
 
         // handshake
-        c2s(HandshakeC2SPacket.class, "Handshake", packet -> "address: " + packet.address() + " port: " + packet.port() + " protocolVersion: " + packet.protocolVersion() + " transitionsNetworkState: " + packet.transitionsNetworkState() + " intendedState: " + packet.intendedState());
+        c2s(HandshakeC2SPacket.class, "Handshake", packet -> "address: " + packet.address() + " port: " + packet.port() + " protocolVersion: " + packet.protocolVersion() + " intendedState: " + packet.intendedState());
 
         // login
-        c2s(EnterConfigurationC2SPacket.class, "EnterConfiguration", packet -> "transitionsNetworkState: " + packet.transitionsNetworkState());
+        c2s(EnterConfigurationC2SPacket.class, "EnterConfiguration");
         c2s(LoginHelloC2SPacket.class, "LoginHello", packet -> "name: " + packet.name() + " id: " + packet.profileId().toString());
         c2s(LoginKeyC2SPacket.class, "LoginKey");
         c2s(LoginQueryResponseC2SPacket.class, "LoginQueryResponse", packet -> "queryId: " + packet.queryId());
 
         // play
         c2s(AcknowledgeChunksC2SPacket.class, "AcknowledgeChunks", packet -> "desiredChunksPerTick: " + packet.desiredChunksPerTick());
-        c2s(AcknowledgeReconfigurationC2SPacket.class, "AcknowledgeReconfiguration", packet -> "transitionsNetworkState: " + packet.transitionsNetworkState());
+        c2s(AcknowledgeReconfigurationC2SPacket.class, "AcknowledgeReconfiguration");
         c2s(AdvancementTabC2SPacket.class, "AdvancementTab", packet -> "action: " + packet.getAction().name() + " tabToOpen: " + packet.getTabToOpen().toString());
         c2s(BoatPaddleStateC2SPacket.class, "BoatPaddleState", packet -> "isLeftPaddling: " + packet.isLeftPaddling() + " isRightPaddling: " + packet.isRightPaddling());
         c2s(BookUpdateC2SPacket.class, "BookUpdate", packet -> {
-            StringBuilder builder = new StringBuilder("title: " + packet.title().orElse("null") + " slot: " + packet.slot());
-            for (int page = 0; page < packet.pages().size(); page++)
-                builder.append("\n").append(packet.pages().get(page));
+            StringBuilder builder = new StringBuilder("title: " + packet.getTitle().orElse("null") + " slot: " + packet.getSlot());
+            for (int page = 0; page < packet.getPages().size(); page++)
+                builder.append("\n").append(packet.getPages().get(page));
             return builder.toString();
         });
-        c2s(ButtonClickC2SPacket.class, "ButtonClick", packet -> "syncId: " + packet.syncId() + " buttonId: " + packet.buttonId());
+        c2s(ButtonClickC2SPacket.class, "ButtonClick", packet -> "syncId: " + packet.getSyncId() + " buttonId: " + packet.getButtonId());
         c2s(ChatMessageC2SPacket.class, "ChatMessage", packet -> "chatMessage: " + packet.chatMessage() + " timeStamp: " + packet.timestamp().toString() + " acknowledgementOffset: " + packet.acknowledgment().offset() + " signature: " + Objects.requireNonNull(packet.signature()) + " salt: " + packet.salt());
         c2s(ClickSlotC2SPacket.class, "ClickSlot", packet -> {
             StringBuilder builder = new StringBuilder("syncId: " + packet.getSyncId() + " slot: " + packet.getSlot() + " button: " + packet.getButton() + " action: " + packet.getActionType().name() + " revision: " + packet.getRevision());
@@ -98,8 +101,8 @@ public class PacketNames {
         c2s(ClientStatusC2SPacket.class, "ClientStatus", packet -> "mode: " + packet.getMode().name());
         c2s(CloseHandledScreenC2SPacket.class, "CloseHandledScreen", packet -> "syncId: " + packet.getSyncId());
         c2s(CommandExecutionC2SPacket.class, "CommandExecution", packet -> "command: " + packet.command());
-        c2s(CraftRequestC2SPacket.class, "CraftRequest", packet -> "syncId: " + packet.getSyncId() + " shouldCraftAll: " + packet.shouldCraftAll() + " recipe: " + packet.getRecipeId().toString());
-        c2s(CreativeInventoryActionC2SPacket.class, "CreativeInventoryAction", packet -> "slot: " + packet.slot() + " name: " + packet.stack().getName().getString() + " count: " + packet.stack().getCount());
+        c2s(CraftRequestC2SPacket.class, "CraftRequest", packet -> "syncId: " + packet.getSyncId() + " shouldCraftAll: " + packet.shouldCraftAll() + " recipe: " + packet.getRecipe().toString());
+        c2s(CreativeInventoryActionC2SPacket.class, "CreativeInventoryAction", packet -> "slot: " + packet.getSlot() + " name: " + packet.getStack().getName().getString() + " count: " + packet.getStack().getCount());
         c2s(HandSwingC2SPacket.class, "HandSwing", packet -> "hand: " + packet.getHand().name());
         c2s(JigsawGeneratingC2SPacket.class, "JigsawGenerating", packet -> "pos: " + packet.getPos().toShortString() + " maxDepth: " + packet.getMaxDepth() + " shouldKeepJigsaws: " + packet.shouldKeepJigsaws());
         c2s(MessageAcknowledgmentC2SPacket.class, "MessageAcknowledgment", packet -> "offset: " + packet.offset());
@@ -130,14 +133,14 @@ public class PacketNames {
             StringBuilder builder = new StringBuilder();
 
             builder.append("primary: ");
-            if (packet.primary().isPresent())
-                builder.append(packet.primary().get().getIdAsString());
+            if (packet.getPrimaryEffectId().isPresent())
+                builder.append(Registries.STATUS_EFFECT.getId(packet.getPrimaryEffectId().get()));
             else
                 builder.append("null");
 
             builder.append(" secondary: ");
-            if (packet.secondary().isPresent())
-                builder.append(packet.secondary().get().getIdAsString());
+            if (packet.getSecondaryEffectId().isPresent())
+                builder.append(Registries.STATUS_EFFECT.getId(packet.getSecondaryEffectId().get()));
             else
                 builder.append("null");
 
@@ -166,14 +169,14 @@ public class PacketNames {
 
         // common
         s2c(CommonPingS2CPacket.class, "CommonPing", packet -> "parameter: " + packet.getParameter());
-        s2c(CustomPayloadS2CPacket.class, "CustomPayload", packet -> "payloadId: " + packet.payload().getId().toString());
-        s2c(DisconnectS2CPacket.class, "Disconnect", packet -> "reason: " + packet.reason().getString());
+        s2c(CustomPayloadS2CPacket.class, "CustomPayload", packet -> "payloadId: " + packet.payload().id().toString());
+        s2c(DisconnectS2CPacket.class, "Disconnect", packet -> "reason: " + packet.getReason().getString());
         s2c(KeepAliveS2CPacket.class, "KeepAlive", packet -> "id: " + packet.getId());
         s2c(ResourcePackRemoveS2CPacket.class, "ResourcePackRemove", packet -> "id: " + packet.id());
-        s2c(ResourcePackSendS2CPacket.class, "ResourcePackSend", packet -> "url: " + packet.url() + " hash: " + packet.hash() + " id: " + packet.id().toString() + " prompt: " + packet.prompt().orElse(Text.of("null")).getString() + " required: " + packet.required());
+        s2c(ResourcePackSendS2CPacket.class, "ResourcePackSend", packet -> "url: " + packet.url() + " hash: " + packet.hash() + " id: " + packet.id().toString() + " prompt: " + (packet.prompt() == null ? Text.of("null") : packet.prompt()).getString() + " required: " + packet.required());
         s2c(SynchronizeTagsS2CPacket.class, "SynchronizeTags", packet -> {
             StringBuilder builder = new StringBuilder("groups: ");
-            packet.getGroups().forEach((key, serialized) -> builder.append("\n").append(key.toString()).append(" serializedSize: ").append(serialized.size()));
+            packet.getGroups().forEach((key, serialized) -> builder.append("\n").append(key.toString()).append(" empty: ").append(serialized.isEmpty()));
             return builder.toString();
         });
 
@@ -185,7 +188,7 @@ public class PacketNames {
                 builder.append("\n").append(v.toString());
             return builder.toString();
         });
-        s2c(ReadyS2CPacket.class, "Ready", packet -> "transitionsNetworkState: " + packet.transitionsNetworkState());
+        s2c(ReadyS2CPacket.class, "Ready");
 
         // login
         s2c(LoginCompressionS2CPacket.class, "LoginCompression", packet -> "compressionThreshold: " + packet.getCompressionThreshold());
@@ -193,8 +196,8 @@ public class PacketNames {
         s2c(LoginHelloS2CPacket.class, "LoginHello", packet -> "serverId: " + packet.getServerId() + " nonce: " + byteArrToString(packet.getNonce()));
         s2c(LoginQueryRequestS2CPacket.class, "LoginQueryRequest", packet -> "queryId: " + packet.queryId() + " payloadId: " + packet.payload().id());
         s2c(LoginSuccessS2CPacket.class, "LoginSuccess", packet -> {
-            StringBuilder builder = new StringBuilder("name: " + packet.profile().getName() + " id: " + packet.profile().getId().toString() + " newNetworkState: " + packet.getPacketId().id().toString() + " properties: {");
-            packet.profile().getProperties().asMap().forEach((str, collection) -> {
+            StringBuilder builder = new StringBuilder("name: " + packet.getProfile().getName() + " id: " + packet.getProfile().getId().toString() + " properties: {");
+            packet.getProfile().getProperties().asMap().forEach((str, collection) -> {
                 builder.append("\n").append(str);
                 for (Property v : collection) {
                     builder.append("\n  ").append(v.name()).append(" ").append(v.value()).append(" ").append(v.signature());
@@ -245,7 +248,7 @@ public class PacketNames {
         s2c(BlockBreakingProgressS2CPacket.class, "BlockBreakingProgress", packet -> "pos: " + packet.getPos().toShortString() + " progress: " + packet.getProgress() + " entityId: " + packet.getEntityId());
         s2c(BlockEntityUpdateS2CPacket.class, "BlockEntityUpdate", packet -> {
             StringBuilder builder = new StringBuilder("pos: " + packet.getPos().toShortString() + " blockEntityType: ");
-            builder.append(packet.getBlockEntityType().getRegistryEntry().getIdAsString());
+            builder.append(Registries.BLOCK_ENTITY_TYPE.getId(packet.getBlockEntityType()));
             builder.append(" nbt: {");
             if (packet.getNbt() == null) builder.append("null");
             else ((NbtCompoundAccessor) packet.getNbt()).blackoutAddon$getEntries().forEach((string, element) -> builder.append("\n  ").append(string).append(" ").append(element.asString()));
@@ -263,7 +266,7 @@ public class PacketNames {
             builder.append("\nBUNDLE END");
             return builder.toString();
         });
-        s2c(ChatMessageS2CPacket.class, "ChatMessage", packet -> "unsignedContent: " + (packet.unsignedContent() == null ? "null" : packet.unsignedContent().getString()) + " sender: " + packet.sender().toString() + " index: " + packet.index() + " isWritingErrorSkippable: " + packet.isWritingErrorSkippable() + " isFullyFiltered: " + packet.filterMask().isFullyFiltered() + " isPassThrough: " + packet.filterMask().isPassThrough() + " bodyContent: " + packet.body().content() + " bodySalt: " + packet.body().salt() + " bodyTimestamp: " + packet.body().timestamp() + " bodyLastSeenSize: " + packet.body().lastSeen().buf().size() + " signature: " + (packet.signature() == null ? "null" : byteArrToString(packet.signature().data())) + " serializedParametersName: " + packet.serializedParameters().name().getString() + " serializedParametersTargetName: " + packet.serializedParameters().targetName().orElse(Text.of("null")).getString());
+        s2c(ChatMessageS2CPacket.class, "ChatMessage", packet -> "unsignedContent: " + (packet.unsignedContent() == null ? "null" : packet.unsignedContent().getString()) + " sender: " + packet.sender().toString() + " index: " + packet.index() + " isWritingErrorSkippable: " + packet.isWritingErrorSkippable() + " isFullyFiltered: " + packet.filterMask().isFullyFiltered() + " isPassThrough: " + packet.filterMask().isPassThrough() + " bodyContent: " + packet.body().content() + " bodySalt: " + packet.body().salt() + " bodyTimestamp: " + packet.body().timestamp() + " bodyLastSeenSize: " + packet.body().lastSeen().buf().size() + " signature: " + (packet.signature() == null ? "null" : byteArrToString(packet.signature().data())) + " serializedParametersName: " + packet.serializedParameters().name().getString() + " serializedParametersTargetName: " + (packet.serializedParameters().targetName() == null ? Text.of("null") : packet.serializedParameters().targetName()).getString());
         s2c(ChatSuggestionsS2CPacket.class, "ChatSuggestions", packet -> {
             StringBuilder builder = new StringBuilder("action: " + packet.action().name() + " entries: {");
             for (String entry : packet.entries()) builder.append("\n  ").append(entry);
@@ -292,16 +295,16 @@ public class PacketNames {
         s2c(ClearTitleS2CPacket.class, "ClearTitle", packet -> "shouldReset: " + packet.shouldReset());
         s2c(CloseScreenS2CPacket.class, "CloseScreen", packet -> "syncId: " + packet.getSyncId());
         s2c(CommandSuggestionsS2CPacket.class, "CommandSuggestions", packet -> {
-            StringBuilder builder = new StringBuilder("id: " + packet.id() + " length: " + packet.length() + " start: " + packet.start() + " suggestions: {");
-            packet.suggestions().forEach(suggestion -> builder.append("\n  text: ").append(suggestion.text()).append(" toolTip: ").append(suggestion.tooltip().orElse(Text.of("null")).getString()));
+            StringBuilder builder = new StringBuilder("id: " + packet.getCompletionId() + " length: " + packet.getSuggestions().getRange().getLength() + " start: " + packet.getSuggestions().getRange().getStart() + " suggestions: {");
+            packet.getSuggestions().getList().forEach(suggestion -> builder.append("\n  text: ").append(suggestion.getText()).append(" toolTip: ").append((suggestion.getTooltip() == null ? "null" : suggestion.getTooltip().getString())));
             builder.append("\n}");
             return builder.toString();
         });
         s2c(CommandTreeS2CPacket.class, "CommandTree"); //TODO: should add something here
-        s2c(CooldownUpdateS2CPacket.class, "CooldownUpdate", packet -> "item: " + packet.item().getName() + " cooldown: " + packet.cooldown());
+        s2c(CooldownUpdateS2CPacket.class, "CooldownUpdate", packet -> "item: " + packet.getItem().getName() + " cooldown: " + packet.getCooldown());
         s2c(CraftFailedResponseS2CPacket.class, "CraftFailedResponse", packet -> "syncId: " + packet.getSyncId() + " recipeId: " + packet.getRecipeId());
         s2c(DamageTiltS2CPacket.class, "DamageTiltS2CPacket", packet -> "id: " + packet.id() + " yaw: " + packet.yaw());
-        s2c(DeathMessageS2CPacket.class, "DeathMessage", packet -> "playerId: " + packet.playerId() + " message: " + packet.message().getString());
+        s2c(DeathMessageS2CPacket.class, "DeathMessage", packet -> "playerId: " + packet.getEntityId() + " message: " + packet.getMessage().getString());
         s2c(DifficultyS2CPacket.class, "Difficulty", packet -> "difficulty: " + packet.getDifficulty().getName() + " isDifficultyLocked: " + packet.isDifficultyLocked());
         s2c(EndCombatS2CPacket.class, "EndCombat");
         s2c(EnterCombatS2CPacket.class, "EnterCombat");
@@ -312,15 +315,15 @@ public class PacketNames {
             builder.append("\n}");
             return builder.toString();
         });
-        s2c(EntityAnimationS2CPacket.class, "EntityAnimation", packet -> "entityId: " + packet.getEntityId() + " animationId: " + packet.getAnimationId());
+        s2c(EntityAnimationS2CPacket.class, "EntityAnimation", packet -> "entityId: " + packet.getId() + " animationId: " + packet.getAnimationId());
         s2c(EntityAttachS2CPacket.class, "EntityAttach", packet -> "holdingEntityId: " + packet.getHoldingEntityId() + " attachedEntityId: " + packet.getAttachedEntityId());
         s2c(EntityAttributesS2CPacket.class, "EntityAttributes", packet -> {
             StringBuilder builder = new StringBuilder("entityId: " + packet.getEntityId() + " attributes: {");
             packet.getEntries().forEach(entry -> {
-                String attribute = entry.attribute().getIdAsString();
+                String attribute = Registries.ATTRIBUTE.getId(entry.getAttribute()).toString();
 
-                builder.append("\n  attribute: ").append(attribute).append(" base: ").append(entry.base()).append(" modifiers: {");
-                entry.modifiers().forEach(modifier -> builder.append("\n    id: ").append(modifier.id().toString()).append(" value: ").append(modifier.value()));
+                builder.append("\n  attribute: ").append(attribute).append(" base: ").append(entry.getBaseValue()).append(" modifiers: {");
+                entry.getModifiers().forEach(modifier -> builder.append("\n    id: ").append(modifier.getId().toString()).append(" value: ").append(modifier.getValue()));
                 builder.append("\n  }");
             });
             builder.append("\n}");
@@ -328,7 +331,7 @@ public class PacketNames {
         });
         s2c(EntityDamageS2CPacket.class, "EntityDamage", packet -> {
             StringBuilder builder = new StringBuilder("entityId: " + packet.entityId() + " sourceType: ");
-            builder.append(packet.sourceType().getIdAsString());
+            builder.append(packet.sourceTypeId());
 
             builder.append(" sourcePosition: ");
             Optional<Vec3d> rur = packet.sourcePosition();
@@ -338,23 +341,23 @@ public class PacketNames {
             return builder.toString();
         });
         s2c(EntityEquipmentUpdateS2CPacket.class, "EntityEquipmentUpdate", packet -> {
-            StringBuilder builder = new StringBuilder("entityId: " + packet.getEntityId() + " equipment: {");
+            StringBuilder builder = new StringBuilder("entityId: " + packet.getId() + " equipment: {");
             packet.getEquipmentList().forEach(pair -> builder.append("\n  type: ").append(pair.getFirst().getName()).append(" item: ").append(pair.getSecond().getItem().getName().getString()).append(" count: ").append(pair.getSecond().getCount()));
             builder.append("\n}");
             return builder.toString();
         });
         s2c(EntityPassengersSetS2CPacket.class, "EntityPassengersSet", packet -> {
-            StringBuilder builder = new StringBuilder("entityId: " + packet.getEntityId() + " passengerIds: ");
+            StringBuilder builder = new StringBuilder("entityId: " + packet.getId() + " passengerIds: ");
             for (int id : packet.getPassengerIds()) builder.append("\n  ").append(id);
             builder.append("\n}");
             return builder.toString();
         });
-        s2c(EntityPositionS2CPacket.class, "EntityPosition", packet -> "entityId: " + packet.getEntityId() + " x: " + packet.getX() + " y: " + packet.getY() + " z: " + packet.getZ() + " yaw: " + packet.getYaw() + " pitch: " + packet.getPitch() + " isOnGround: " + packet.isOnGround());
+        s2c(EntityPositionS2CPacket.class, "EntityPosition", packet -> "entityId: " + packet.getId() + " x: " + packet.getX() + " y: " + packet.getY() + " z: " + packet.getZ() + " yaw: " + packet.getYaw() + " pitch: " + packet.getPitch() + " isOnGround: " + packet.isOnGround());
         s2c(EntityS2CPacket.class, "Entity", packet -> "deltaX: " + packet.getDeltaX() + " deltaY: " + packet.getDeltaY() + " deltaZ: " + packet.getDeltaZ() + " yaw: " + packet.getYaw() + " pitch: " + packet.getPitch() + " hasRotation: " + packet.hasRotation() + " isPositionChanged: " + packet.isPositionChanged() + " isOnGround: " + packet.isOnGround());
         s2c(EntitySetHeadYawS2CPacket.class, "EntitySetHeadYaw", packet -> "headYaw: " + packet.getHeadYaw());
-        s2c(EntitySpawnS2CPacket.class, "EntitySpawn", packet -> "entityId: " + packet.getEntityId() + " entityData: " + packet.getEntityData() + " entityType: " + packet.getEntityType().getName() + " uuid: " + packet.getUuid().toString() + " x: " + packet.getX() + " y: " + packet.getY() + " z: " + packet.getZ() + " yaw: " + packet.getYaw() + " pitch: " + packet.getPitch() + " headYaw: " + packet.getHeadYaw() + " velocityX: " + packet.getVelocityX() + " velocityY: " + packet.getVelocityY() + " velocityZ: " + packet.getVelocityZ());
+        s2c(EntitySpawnS2CPacket.class, "EntitySpawn", packet -> "entityId: " + packet.getId() + " entityData: " + packet.getEntityData() + " entityType: " + packet.getEntityType().getName() + " uuid: " + packet.getUuid().toString() + " x: " + packet.getX() + " y: " + packet.getY() + " z: " + packet.getZ() + " yaw: " + packet.getYaw() + " pitch: " + packet.getPitch() + " headYaw: " + packet.getHeadYaw() + " velocityX: " + packet.getVelocityX() + " velocityY: " + packet.getVelocityY() + " velocityZ: " + packet.getVelocityZ());
         s2c(EntityStatusEffectS2CPacket.class, "EntityStatusEffect", packet -> {
-            String effect = packet.getEffectId().getIdAsString();
+            String effect = Registries.STATUS_EFFECT.getId(packet.getEffectId()).toString();
             return "effectId: " + effect + " entityId: " + packet.getEntityId() + " amplifier: " + packet.getAmplifier() + " duration: " + packet.getDuration() + " isAmbient: " + packet.isAmbient() + " shouldShowIcon: " + packet.shouldShowIcon() + " shouldShowParticles: " + packet.shouldShowParticles();
         });
         s2c(EntityStatusS2CPacket.class, "EntityStatus", packet -> String.valueOf(packet.getStatus()));
@@ -364,21 +367,21 @@ public class PacketNames {
             builder.append("\n}");
             return builder.toString();
         });
-        s2c(EntityVelocityUpdateS2CPacket.class, "EntityVelocityUpdate", packet -> "entityId: " + packet.getEntityId() + " velocityX: " + packet.getVelocityX() + " velocityY: " + packet.getVelocityY() + " velocityZ: " + packet.getVelocityZ());
+        s2c(EntityVelocityUpdateS2CPacket.class, "EntityVelocityUpdate", packet -> "entityId: " + packet.getId() + " velocityX: " + packet.getVelocityX() + " velocityY: " + packet.getVelocityY() + " velocityZ: " + packet.getVelocityZ());
         s2c(ExperienceBarUpdateS2CPacket.class, "ExperienceBarUpdate", packet -> "experience: " + packet.getExperience() + " barProgress: " + packet.getBarProgress() + " experienceLevel: " + packet.getExperienceLevel());
-        s2c(ExperienceOrbSpawnS2CPacket.class, "ExperienceOrbSpawn", packet -> "entityId: " + packet.getEntityId() + " experience: " + packet.getExperience() + " x: " + packet.getX() + " y: " + packet.getY() + " z: " + packet.getZ());
+        s2c(ExperienceOrbSpawnS2CPacket.class, "ExperienceOrbSpawn", packet -> "entityId: " + packet.getId() + " experience: " + packet.getExperience() + " x: " + packet.getX() + " y: " + packet.getY() + " z: " + packet.getZ());
         s2c(ExplosionS2CPacket.class, "Explosion", packet -> {
             StringBuilder builder = new StringBuilder("x: " + packet.getX() + " y: " + packet.getY() + " z: " + packet.getZ() + " playerVelocityX: " + packet.getPlayerVelocityX() + " playerVelocityY: " + packet.getPlayerVelocityY() + " playerVelocityZ: " + packet.getPlayerVelocityZ() + " destructionType: " + packet.getDestructionType().name() + " radius: " + packet.getRadius() + " particle: " + packet.getParticle().getType().toString() + " emitterParticle: " + packet.getEmitterParticle().getType().toString() + " soundEvent: ");
-            builder.append(packet.getSoundEvent().getIdAsString());
+            builder.append(packet.getSoundEvent().getId());
             builder.append(" affectedBlocks: {");
             packet.getAffectedBlocks().forEach(pos -> builder.append("\n  ").append(pos.toShortString()));
             builder.append("\n}");
             return builder.toString();
         });
         s2c(GameJoinS2CPacket.class, "GameJoin", packet -> {
-            StringBuilder builder = new StringBuilder("playerEntityId: " + packet.playerEntityId() + " maxPlayers: " + packet.maxPlayers() + " viewDistance: " + packet.viewDistance() + " simulationDistance: " + packet.simulationDistance() + " doLimitedCrafting: " + packet.doLimitedCrafting() + " enforcesSecureChat: " + packet.enforcesSecureChat() + " hardcore: " + packet.hardcore() + " showDeathScreen: " + packet.showDeathScreen() + " reducedDebugInfo: " + packet.reducedDebugInfo() + " commonPlayerSpawnInfoGameMode: " + packet.commonPlayerSpawnInfo().gameMode() + " commonPlayerSpawnInfoIsFlat: " + packet.commonPlayerSpawnInfo().isFlat() + " commonPlayerSpawnInfoPrevGameMode: " + packet.commonPlayerSpawnInfo().prevGameMode() + " commonPlayerSpawnInfoSeed: " + packet.commonPlayerSpawnInfo().seed() + " commonPlayerSpawnInfoPortalCooldown: " + packet.commonPlayerSpawnInfo().portalCooldown());
+            StringBuilder builder = new StringBuilder("playerEntityId: " + packet.playerEntityId() + " maxPlayers: " + packet.maxPlayers() + " viewDistance: " + packet.viewDistance() + " simulationDistance: " + packet.simulationDistance() + " doLimitedCrafting: " + packet.doLimitedCrafting() + " hardcore: " + packet.hardcore() + " showDeathScreen: " + packet.showDeathScreen() + " reducedDebugInfo: " + packet.reducedDebugInfo() + " commonPlayerSpawnInfoGameMode: " + packet.commonPlayerSpawnInfo().gameMode() + " commonPlayerSpawnInfoIsFlat: " + packet.commonPlayerSpawnInfo().isFlat() + " commonPlayerSpawnInfoPrevGameMode: " + packet.commonPlayerSpawnInfo().prevGameMode() + " commonPlayerSpawnInfoSeed: " + packet.commonPlayerSpawnInfo().seed() + " commonPlayerSpawnInfoPortalCooldown: " + packet.commonPlayerSpawnInfo().portalCooldown());
             builder.append(" commonPlayerSpawnInfoDimension: ").append(packet.commonPlayerSpawnInfo().dimension().getValue().toString());
-            builder.append(" commonPlayerSpawnInfoDimensionType: ").append(packet.commonPlayerSpawnInfo().dimensionType().getIdAsString());
+            builder.append(" commonPlayerSpawnInfoDimensionType: ").append(packet.commonPlayerSpawnInfo().dimensionType().getValue());
             builder.append(" commonPlayerSpawnInfoLastDeathPos: ").append(packet.commonPlayerSpawnInfo().lastDeathLocation().isPresent() ? packet.commonPlayerSpawnInfo().lastDeathLocation().get().toString() : "null");
             builder.append(" dimensionIds: {");
             packet.dimensionIds().forEach(key -> builder.append("\n  ").append(key.getValue().toString()));
@@ -401,12 +404,12 @@ public class PacketNames {
         s2c(LightUpdateS2CPacket.class, "LightUpdate", packet -> "chunkX: " + packet.getChunkX() + " chunkZ: " + packet.getChunkZ() + " blockNibblesSize: " + packet.getData().getBlockNibbles().size() + " skyNibblesSize: " + packet.getData().getSkyNibbles().size());
         s2c(LookAtS2CPacket.class, "LookAt");
         s2c(MapUpdateS2CPacket.class, "MapUpdate", packet -> {
-            StringBuilder builder = new StringBuilder("mapId: " + packet.mapId().id() + " locked: " + packet.locked() + " scale: " + packet.scale());
+            StringBuilder builder = new StringBuilder("mapId: " + packet.getId() + " locked: " + packet.isLocked() + " scale: " + packet.getScale());
 
             builder.append(" decorations: {");
-            if (packet.decorations().isPresent()) {
-                List<MapDecoration> decorations = packet.decorations().get();
-                decorations.forEach(decoration -> builder.append("\n  name: ").append(decoration.name().orElse(Text.of("null")).getString()).append(" x: ").append(decoration.x()).append(" z: ").append(decoration.z()).append(" x: ").append(" type: ").append(decoration.type().getIdAsString()).append(" rotation: ").append(decoration.rotation()).append(" assetId: ").append(decoration.getAssetId()).append(" isAlwaysRendered: ").append(decoration.isAlwaysRendered()));
+            if (((MapUpdateS2CPacketAccessor) packet).blackoutAddon$getIcons() != null) {
+                List<MapIcon> decorations = ((MapUpdateS2CPacketAccessor) packet).blackoutAddon$getIcons();
+                decorations.forEach(decoration -> builder.append("\n  name: ").append((decoration.text() == null ? Text.of("null") : decoration.text()).getString()).append(" x: ").append(decoration.x()).append(" z: ").append(decoration.z()).append(" x: ").append(" type: ").append(decoration.type().name()).append(" rotation: ").append(decoration.rotation()).append(" isAlwaysRendered: ").append(decoration.isAlwaysRendered()));
             }
             builder.append("\n}");
 
@@ -416,13 +419,13 @@ public class PacketNames {
             String height;
             String colors;
 
-            if (packet.updateData().isPresent()) {
-                MapState.UpdateData data = packet.updateData().get();
-                startX = String.valueOf(data.startX());
-                startZ = String.valueOf(data.startZ());
-                width = String.valueOf(data.width());
-                height = String.valueOf(data.height());
-                colors = byteArrToString(data.colors());
+            if (((MapUpdateS2CPacketAccessor) packet).blackoutAddon$getUpdateData() != null) {
+                MapState.UpdateData data = ((MapUpdateS2CPacketAccessor) packet).blackoutAddon$getUpdateData();
+                startX = String.valueOf(data.startX);
+                startZ = String.valueOf(data.startZ);
+                width = String.valueOf(data.width);
+                height = String.valueOf(data.height);
+                colors = byteArrToString(data.colors);
             } else {
                 startX = "null";
                 startZ = "null";
@@ -442,14 +445,14 @@ public class PacketNames {
             builder.append("\n}");
             return builder.toString();
         });
-        s2c(OpenHorseScreenS2CPacket.class, "OpenHorseScreen", packet -> "syncId: " + packet.getSyncId() + " horseId: " + packet.getHorseId() + " slotColumnCount: " + packet.getSlotColumnCount());
+        s2c(OpenHorseScreenS2CPacket.class, "OpenHorseScreen", packet -> "syncId: " + packet.getSyncId() + " horseId: " + packet.getHorseId() + " slotColumnCount: " + packet.getSlotCount());
         s2c(OpenScreenS2CPacket.class, "OpenScreen", packet -> "name: " + packet.getName().getString() + " syncId: " + packet.getSyncId() + " screenHandlerType: " + packet.getScreenHandlerType());
         s2c(OpenWrittenBookS2CPacket.class, "OpenWrittenBook", packet -> "hand: " + packet.getHand().name());
-        s2c(OverlayMessageS2CPacket.class, "OverlayMessage", packet -> "text: " + packet.text().getString());
+        s2c(OverlayMessageS2CPacket.class, "OverlayMessage", packet -> "text: " + packet.getMessage().getString());
         s2c(ParticleS2CPacket.class, "Particle", packet -> "count: " + packet.getCount() + " x: " + packet.getX() + " y: " + packet.getY() + " z: " + packet.getZ() + " offsetX: " + packet.getOffsetX() + " offsetY: " + packet.getOffsetY() + " offsetZ: " + packet.getOffsetZ() + " speed: " + packet.getSpeed() + " isLongDistance: " + packet.isLongDistance() + " parameterType: " + packet.getParameters().getType());
         s2c(PlayerAbilitiesS2CPacket.class, "PlayerAbilities", packet -> "isCreativeMod: " + packet.isCreativeMode() + " allowFlying: " + packet.allowFlying() + " isInvulnerable: " + packet.isInvulnerable() + " isFlying: " + packet.isFlying() + " flySpeed: " + packet.getFlySpeed() + " walkSpeed: " + packet.getWalkSpeed());
         s2c(PlayerActionResponseS2CPacket.class, "PlayerActionResponse", packet -> "sequence: " + packet.sequence());
-        s2c(PlayerListHeaderS2CPacket.class, "PlayerListHeader", packet -> "header: " + packet.header().getString() + " footer: " + packet.footer().getString());
+        s2c(PlayerListHeaderS2CPacket.class, "PlayerListHeader", packet -> "header: " + packet.getHeader().getString() + " footer: " + packet.getFooter().getString());
         s2c(PlayerListS2CPacket.class, "PlayerList", packet -> {
             StringBuilder builder = new StringBuilder("entries: {");
 
@@ -473,29 +476,29 @@ public class PacketNames {
             builder.append("\n}");
             return builder.toString();
         });
-        s2c(PlayerRespawnS2CPacket.class, "PlayerRespawn", packet -> "flag: " + Integer.toBinaryString(packet.flag()) + " commonPlayerSpawnInfoGameMode: " + packet.commonPlayerSpawnInfo().gameMode() + " commonPlayerSpawnInfoIsFlat: " + packet.commonPlayerSpawnInfo().isFlat() + " commonPlayerSpawnInfoPrevGameMode: " + packet.commonPlayerSpawnInfo().prevGameMode() + " commonPlayerSpawnInfoSeed: " + packet.commonPlayerSpawnInfo().seed() + " commonPlayerSpawnInfoPortalCooldown: " + packet.commonPlayerSpawnInfo().portalCooldown() + " commonPlayerSpawnInfoDimension: " + packet.commonPlayerSpawnInfo().dimension().getValue().toString() + " commonPlayerSpawnInfoDimensionType: " + packet.commonPlayerSpawnInfo().dimensionType().getIdAsString() + " commonPlayerSpawnInfoLastDeathPos: " + (packet.commonPlayerSpawnInfo().lastDeathLocation().isPresent() ? packet.commonPlayerSpawnInfo().lastDeathLocation().get().toString() : "null"));
+        s2c(PlayerRespawnS2CPacket.class, "PlayerRespawn", packet -> "flag: " + Integer.toBinaryString(packet.flag()) + " commonPlayerSpawnInfoGameMode: " + packet.commonPlayerSpawnInfo().gameMode() + " commonPlayerSpawnInfoIsFlat: " + packet.commonPlayerSpawnInfo().isFlat() + " commonPlayerSpawnInfoPrevGameMode: " + packet.commonPlayerSpawnInfo().prevGameMode() + " commonPlayerSpawnInfoSeed: " + packet.commonPlayerSpawnInfo().seed() + " commonPlayerSpawnInfoPortalCooldown: " + packet.commonPlayerSpawnInfo().portalCooldown() + " commonPlayerSpawnInfoDimension: " + packet.commonPlayerSpawnInfo().dimension().getValue().toString() + " commonPlayerSpawnInfoDimensionType: " + packet.commonPlayerSpawnInfo().dimensionType().getValue() + " commonPlayerSpawnInfoLastDeathPos: " + (packet.commonPlayerSpawnInfo().lastDeathLocation().isPresent() ? packet.commonPlayerSpawnInfo().lastDeathLocation().get().toString() : "null"));
         s2c(PlayerSpawnPositionS2CPacket.class, "PlayerSpawnPosition", packet -> "pos: " + packet.getPos().toShortString() + " angle: " + packet.getAngle());
-        s2c(PlaySoundFromEntityS2CPacket.class, "PlaySoundFromEntity", packet -> "entityId: " + packet.getEntityId() + " pitch: " + packet.getPitch() + " volume: " + packet.getVolume() + " seed: " + packet.getSeed() + " category: " + packet.getCategory().getName() + " sound: " + packet.getSound().getIdAsString());
-        s2c(PlaySoundS2CPacket.class, "PlaySound", packet -> "x: " + packet.getX() + " y: " + packet.getY() + " z: " + packet.getZ() + " pitch: " + packet.getPitch() + " volume: " + packet.getVolume() + " seed: " + packet.getSeed() + " category: " + packet.getCategory().getName() + " sound: " + packet.getSound().getIdAsString());
-        s2c(ProfilelessChatMessageS2CPacket.class, "ProfilelessChatMessage", packet -> "message: " + packet.message() + " chatTypeName: " + packet.chatType().name() + " chatTypeTargetName: " + packet.chatType().targetName().orElse(Text.of("null")).getString() + " chatTypeType: " + packet.chatType().type().getIdAsString());
-        s2c(RemoveEntityStatusEffectS2CPacket.class, "RemoveEntityStatusEffect", packet -> " entityId: " + packet.entityId() + " effect: " + packet.effect().getIdAsString());
+        s2c(PlaySoundFromEntityS2CPacket.class, "PlaySoundFromEntity", packet -> "entityId: " + packet.getEntityId() + " pitch: " + packet.getPitch() + " volume: " + packet.getVolume() + " seed: " + packet.getSeed() + " category: " + packet.getCategory().getName() + " sound: " + packet.getSound().value().getId());
+        s2c(PlaySoundS2CPacket.class, "PlaySound", packet -> "x: " + packet.getX() + " y: " + packet.getY() + " z: " + packet.getZ() + " pitch: " + packet.getPitch() + " volume: " + packet.getVolume() + " seed: " + packet.getSeed() + " category: " + packet.getCategory().getName() + " sound: " + packet.getSound().value().getId());
+        s2c(ProfilelessChatMessageS2CPacket.class, "ProfilelessChatMessage", packet -> "message: " + packet.message() + " chatTypeName: " + packet.chatType().name() + " chatTypeTargetName: " + (packet.chatType().targetName() == null ? Text.of("null") : packet.chatType().targetName()).getString() + " chatTypeType: " + packet.chatType().typeId());
+        s2c(RemoveEntityStatusEffectS2CPacket.class, "RemoveEntityStatusEffect", packet -> "entityId: " + ((RemoveEntityStatusEffectS2CPacketAccessor) packet).blackoutAddon$getEntityId() + " effect: " + Registries.STATUS_EFFECT.getId(packet.getEffectType()));
         s2c(RemoveMessageS2CPacket.class, "RemoveMessage", packet -> "messageSignatureId: " + packet.messageSignature().id() + " messageSignatureFullSignature: " + byteArrToString(packet.messageSignature().fullSignature().data()));
         s2c(ScoreboardDisplayS2CPacket.class, "ScoreboardDisplay", packet -> "name: " + packet.getName() + " slot: " + packet.getSlot().asString() + " slotId:" + packet.getSlot().getId());
         s2c(ScoreboardObjectiveUpdateS2CPacket.class, "ScoreboardObjectiveUpdate", packet -> "name: " + packet.getName() + " displayName: " + packet.getDisplayName() + " type: " + packet.getType().getName() + " mode: " + packet.getMode());
         s2c(ScoreboardScoreResetS2CPacket.class, "ScoreboardScoreReset", packet -> "objectiveName: " + packet.objectiveName() + " scoreHolderName: " + packet.scoreHolderName());
-        s2c(ScoreboardScoreUpdateS2CPacket.class, "ScoreboardScoreUpdate", packet -> "objectiveName: " + packet.objectiveName() + " scoreHolderName: " + packet.scoreHolderName() + " score: " + packet.score() + " display: " + packet.display().orElse(Text.of("null")).getString());
+        s2c(ScoreboardScoreUpdateS2CPacket.class, "ScoreboardScoreUpdate", packet -> "objectiveName: " + packet.objectiveName() + " scoreHolderName: " + packet.scoreHolderName() + " score: " + packet.score() + " display: " + (packet.display() == null ? Text.of("null") : packet.display()).getString());
         s2c(ScreenHandlerPropertyUpdateS2CPacket.class, "ScreenHandlerPropertyUpdate", packet -> "syncId: " + packet.getSyncId() + " propertyName: " + packet.getPropertyId() + " value: " + packet.getValue());
         s2c(ScreenHandlerSlotUpdateS2CPacket.class, "ScreenHandlerSlotUpdate", packet -> "syncId: " + packet.getSyncId() + " slot: " + packet.getSlot() + " revision: " + packet.getRevision() + " item: " + packet.getStack().getItem().getName() + " itemCount: " + packet.getStack().getCount());
         s2c(SelectAdvancementTabS2CPacket.class, "SelectAdvancementTab", packet -> "tabId: " + packet.getTabId());
-        s2c(ServerMetadataS2CPacket.class, "ServerMetadata", packet -> "description: " + packet.description().getString() + " favicon: " + (packet.favicon().isPresent() ? byteArrToString(packet.favicon().get()) : "null"));
+        s2c(ServerMetadataS2CPacket.class, "ServerMetadata", packet -> "description: " + packet.getDescription().getString() + " favicon: " + (packet.getFavicon().isPresent() ? byteArrToString(packet.getFavicon().get()) : "null"));
         s2c(SetCameraEntityS2CPacket.class, "SetCameraEntity");
         s2c(SetTradeOffersS2CPacket.class, "SetTradeOffers", packet -> {
             StringBuilder builder = new StringBuilder("syncId: " + packet.getSyncId() + " experience: " + packet.getExperience() + " levelProgress: " + packet.getLevelProgress() + " isLeveled: " + packet.isLeveled() + " isRefreshable: " + packet.isRefreshable() + " offers: {");
             packet.getOffers().forEach(offer -> {
-                builder.append("\n  uses: " + offer.getUses() + " maxUses: " + offer.getMaxUses() + " demandBonus: " + offer.getDemandBonus() + " hasBeenUsed: " + offer.hasBeenUsed() + " disabled: " + offer.isDisabled() + " specialPrice: " + offer.getSpecialPrice() + " merchantExperience: " + offer.getMerchantExperience() + " shouldRewardPlayerExperience: " + offer.shouldRewardPlayerExperience() + " firstBuyItem: " + offer.getFirstBuyItem().item().getIdAsString() + " secondBuyItem: ");
-                Optional<TradedItem> v = offer.getSecondBuyItem();
-                builder.append(v.isPresent() ? v.get().item().getIdAsString() : "null").append(" sellItem: ").append(offer.getSellItem().getName().getString()).append(" sellItemCount: ").append(offer.getSellItem().getCount());
-                builder.append(" displayedFirstBuyItem: ").append(offer.getDisplayedFirstBuyItem().getItem().getName().getString()).append(" displayedFirstBuyItemCount: ").append(offer.getDisplayedFirstBuyItem().getCount()).append(" displayedSecondBuyItem: ").append(offer.getDisplayedSecondBuyItem().getItem().getName().getString()).append(" displayedSecondBuyItemCount: ").append(offer.getDisplayedSecondBuyItem().getCount());
+                builder.append("\n  uses: " + offer.getUses() + " maxUses: " + offer.getMaxUses() + " demandBonus: " + offer.getDemandBonus() + " hasBeenUsed: " + offer.hasBeenUsed() + " disabled: " + offer.isDisabled() + " specialPrice: " + offer.getSpecialPrice() + " merchantExperience: " + offer.getMerchantExperience() + " shouldRewardPlayerExperience: " + offer.shouldRewardPlayerExperience() + " firstBuyItem: " + offer.getOriginalFirstBuyItem().getItem().toString() + " secondBuyItem: ");
+                ItemStack v = offer.getSecondBuyItem();
+                builder.append(!v.isEmpty() ? v.getItem().toString() : "null").append(" sellItem: ").append(offer.getSellItem().getName().getString()).append(" sellItemCount: ").append(offer.getSellItem().getCount());
+                builder.append(" displayedFirstBuyItem: ").append(offer.getAdjustedFirstBuyItem().getItem().getName().getString()).append(" displayedFirstBuyItemCount: ").append(offer.getAdjustedFirstBuyItem().getCount()).append(" displayedSecondBuyItem: ").append(offer.getSecondBuyItem().getItem().getName().getString()).append(" displayedSecondBuyItemCount: ").append(offer.getSecondBuyItem().getCount());
                 builder.append(" originalFirstBuyItem: " + offer.getOriginalFirstBuyItem().getItem().getName().getString()).append(" originalFirstBuyItemCount: " + offer.getOriginalFirstBuyItem().getCount());
             });
             builder.append("\n}");
@@ -506,14 +509,14 @@ public class PacketNames {
         s2c(StartChunkSendS2CPacket.class, "StartChunkSend");
         s2c(StatisticsS2CPacket.class, "Statistics", packet -> {
             StringBuilder builder = new StringBuilder("stats: {");
-            packet.stats().forEach((stat, i) -> {
+            packet.getStats().forEach((stat, i) -> {
                 builder.append("\n  index: ").append(i).append(" statType: ").append(stat.getType().getName().getString()).append(" value: ").append(stat.getValue().toString());
             });
             builder.append("\n}");
             return builder.toString();
         });
         s2c(StopSoundS2CPacket.class, "StopSound", packet -> "category: " + packet.getCategory() + " soundId: " + packet.getSoundId().toString());
-        s2c(SubtitleS2CPacket.class, "Subtitle", packet -> "text: " + packet.text().getString());
+        s2c(SubtitleS2CPacket.class, "Subtitle", packet -> "text: " + packet.getSubtitle().getString());
         s2c(SynchronizeRecipesS2CPacket.class, "SynchronizeRecipes", packet -> {
             StringBuilder builder = new StringBuilder("recipes: {");
             packet.getRecipes().forEach(recipe -> builder.append("\n  id: ").append(recipe.id().toString()).append(" value: ").append(recipe.value().toString()));
@@ -563,7 +566,7 @@ public class PacketNames {
         });
         s2c(TickStepS2CPacket.class, "TickStep", packet -> "tickSteps: " + packet.tickSteps());
         s2c(TitleFadeS2CPacket.class, "TitleFade", packet -> "fadeInTicks: " + packet.getFadeInTicks() + " stayTicks: " + packet.getStayTicks() + " fadeOutTicks: " + packet.getFadeOutTicks());
-        s2c(TitleS2CPacket.class, "Title", packet -> "text: " + packet.text().getString());
+        s2c(TitleS2CPacket.class, "Title", packet -> "text: " + packet.getTitle().getString());
         s2c(UnloadChunkS2CPacket.class, "UnloadChunk", packet -> "chunkX: " + packet.pos().x + " chunkZ: " + packet.pos().z);
         s2c(UpdateSelectedSlotS2CPacket.class, "UpdateSelectedSlot", packet -> "slot: " + packet.getSlot());
         s2c(UpdateTickRateS2CPacket.class, "UpdateTickRate", packet -> "isFrozen: " + packet.isFrozen() + " tickRate: " + packet.tickRate());
@@ -578,7 +581,7 @@ public class PacketNames {
         s2c(WorldTimeUpdateS2CPacket.class, "WorldTimeUpdate", packet -> "time: " + packet.getTime() + " timeOfDay: " + packet.getTimeOfDay());
 
         // query
-        s2c(PingResultS2CPacket.class, "PingResult", packet -> "startTime: " + packet.startTime());
+        s2c(PingResultS2CPacket.class, "PingResult", packet -> "startTime: " + packet.getStartTime());
         s2c(QueryResponseS2CPacket.class, "QueryResponse", packet -> {
             StringBuilder builder = new StringBuilder("description: " + packet.metadata().description().getString() + " favicon: " + (packet.metadata().favicon().isPresent() ? byteArrToString(packet.metadata().favicon().get().iconBytes()) : "null") + " secureChatEnforced: " + packet.metadata().secureChatEnforced());
 
