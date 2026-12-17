@@ -77,6 +77,15 @@ public class BODamageUtils {
         return explosionDamage(entity, box, pos, ignorePos, ignoreTerrain, 5);
     }
 
+    // Opt-in path: existing callers retain their original damage calculation.
+    public static double correctedAnchorDamage(LivingEntity entity, Box box, Vec3d pos, BlockPos ignorePos, boolean ignoreTerrain) {
+        if (box == null || mc.world.getDifficulty() == Difficulty.PEACEFUL) return 0;
+        if (box.getLengthX() <= 0 || box.getLengthY() <= 0 || box.getLengthZ() <= 0) return 0;
+        double damage = applyArmor(entity, difficultyDamage(getBaseDamage(box, pos, ignorePos, null, ignoreTerrain, 5)));
+        if (entity.hasStatusEffect(StatusEffects.RESISTANCE)) damage = applyResistance(entity, damage);
+        return applyProtection(entity, damage, true);
+    }
+
     private static double explosionDamage(LivingEntity entity, Box box, Vec3d pos, BlockPos ignorePos, boolean ignoreTerrain, double strength) {
         return explosionDamage(entity, box, pos, ignorePos, null, ignoreTerrain, strength);
     }
