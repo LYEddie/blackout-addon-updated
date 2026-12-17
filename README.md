@@ -14,10 +14,11 @@
 # Blackout
 An addon for Meteor client that adds a variety of legacy/improved features to the Meteor client
 such as a CrystalAura, BedAura, PacketFly and a lot more of new things to push you above the competition.
+As of now, it supports minecraft 1.20.4 (backport w/ latest features), 1.21.1, 1.21.4, 1.21.5, 1.21.8, 1.21.11, 26.1.2, 26.2 and 26.3, check releases and scroll
 
 ### Development
 
-As october of 2026, the original devs seems to be gone 
+As october of 2026, the original devs seems to be gone, would be great if yo shared this project to anyone else who could need it
 
 ### How to use Blackout:
  - Install Fabric 1.21.1
