@@ -21,17 +21,24 @@ import meteordevelopment.meteorclient.utils.player.InvUtils;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
 import meteordevelopment.orbit.EventHandler;
 import meteordevelopment.orbit.EventPriority;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
-import net.minecraft.world.InteractionHand;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerInput;
+import meteordevelopment.meteorclient.events.packets.PacketEvent;
+import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
+import net.minecraft.network.protocol.game.ClientboundSectionBlocksUpdatePacket;
+import kassuk.addon.blackout.utils.meteor.GlobalSettingsConfig;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.core.Direction;
 import net.minecraft.world.phys.Vec3;
+
 import java.util.*;
 
 /**
@@ -46,6 +53,22 @@ public class AnchorAuraPlus extends BlackOutModule {
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
     private final SettingGroup sgDamage = settings.createGroup("Damage");
     private final SettingGroup sgRender = settings.createGroup("Render");
+    private final SettingGroup sgOptimization = settings.createGroup("Optimization");
+    private final Setting<Boolean> optimizedCalculation = optimization("optimized-calculation", "Uses current targets, cheap candidate filters and a time budget. Stops calculating while paused.");
+    private final Setting<Boolean> correctedDamage = optimization("corrected-damage", "Corrects resistance and peaceful difficulty in this module's damage estimates.");
+    private final Setting<Boolean> safeInventory = optimization("safe-inventory-switch", "Uses inventory-aware slot swaps and restores the original slots.");
+    private final Setting<Boolean> reconcileAnchors = optimization("reconcile-anchors", "Keeps instant prediction, but reconciles it with server block updates.");
+    private final Setting<Boolean> safeDetonation = optimization("safe-detonation", "Checks the dimension and uses the main hand with no offhand glowstone interference.");
+    private final Setting<Boolean> revalidateActions = optimization("revalidate-actions", "Rechecks range, placement and damage before placing or detonating.");
+    private final Setting<Boolean> accurateFacing = optimization("accurate-facing", "Measures interaction faces from the block center.");
+    private final Setting<Boolean> resetState = optimization("reset-state", "Clears calculations, predictions and timers when toggled or changing worlds.");
+    private final Setting<Double> calculationBudget = sgOptimization.add(new DoubleSetting.Builder()
+        .name("calculation-budget-ms").description("Time budget per calculation callback; one candidate may exceed it.")
+        .defaultValue(1).range(0.1, 5).sliderRange(0.1, 5).visible(optimizedCalculation::get).build());
+
+    private Setting<Boolean> optimization(String name, String description) {
+        return sgOptimization.add(new BoolSetting.Builder().name(name).description(description).defaultValue(true).build());
+    }
 
     //--------------------General--------------------//
     private final Setting<Boolean> pauseEat = sgGeneral.add(new BoolSetting.Builder()
@@ -161,11 +184,140 @@ public class AnchorAuraPlus extends BlackOutModule {
     private BlockPos renderPos = null;
     private List<Player> targets = new ArrayList<>();
     private final Map<BlockPos, Anchor> anchors = new HashMap<>();
+    private AbstractContainerMenu swapHandler;
+    private int swappedSlot = -1;
+    private int swappedButton;
+    private Object calculationWorld;
+    private boolean previousOptimized;
 
     double timer = 0;
 
+    @Override
+    public void onActivate() {
+        if (resetState.get()) clearState();
+    }
+
+    @Override
+    public void onDeactivate() {
+        if (resetState.get()) clearState();
+    }
+
+    private void clearState() {
+        blocks = new BlockPos[0];
+        length = lastIndex = 0;
+        tickTime = -1;
+        bestDmg = -1;
+        calcPos = placePos = renderPos = null;
+        calcData = placeData = null;
+        targets = new ArrayList<>();
+        anchors.clear();
+        lastTime = System.currentTimeMillis();
+        timer = 0;
+        calculationWorld = mc.level;
+        swappedSlot = -1;
+        swapHandler = null;
+    }
+
+    private boolean prepareCalculation() {
+        if (resetState.get() && calculationWorld != mc.level) clearState();
+        if (optimizedCalculation.get() != previousOptimized) {
+            // Candidate indexes cannot be shared between the two scheduling strategies.
+            blocks = new BlockPos[0];
+            length = lastIndex = 0;
+            tickTime = -1;
+            calcPos = placePos = renderPos = null;
+            calcData = placeData = null;
+            previousOptimized = optimizedCalculation.get();
+        }
+        return mc.player != null && mc.level != null;
+    }
+
+    private void optimizedTick() {
+        if (!pauseCheck() || (safeDetonation.get() && mc.level.environmentAttributes().getValue(net.minecraft.world.attribute.EnvironmentAttributes.RESPAWN_ANCHOR_WORKS, placePos == null ? mc.player.blockPosition() : placePos))) {
+            blocks = new BlockPos[0];
+            length = lastIndex = 0;
+            calcPos = placePos = renderPos = null;
+            calcData = placeData = null;
+            return;
+        }
+        calculateOptimized();
+        if (lastIndex < length) return;
+        renderPos = placePos = calcPos;
+        placeData = calcData;
+        updateTargets();
+        targets.removeIf(player -> !player.isAlive() || player.isRemoved());
+        blocks = targets.isEmpty() ? new BlockPos[0] : getBlocksOptimized();
+        length = blocks.length;
+        lastIndex = 0;
+        bestDmg = -1;
+        calcPos = null;
+        calcData = null;
+        tickTime = System.currentTimeMillis();
+    }
+
+    private BlockPos[] getBlocksOptimized() {
+        List<BlockPos> result = new ArrayList<>();
+        BlockPos origin = BlockPos.containing(mc.player.getEyePosition());
+        int radius = (int) Math.ceil(Math.max(SettingUtils.getPlaceRange(), SettingUtils.getPlaceWallsRange()));
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        for (int x = -radius; x <= radius; x++) {
+            for (int y = -radius; y <= radius; y++) {
+                for (int z = -radius; z <= radius; z++) {
+                    cursor.set(origin.getX() + x, origin.getY() + y, origin.getZ() + z);
+                    if (!inRangeToTargets(cursor)) continue;
+                    BlockState state = mc.level.getBlockState(cursor);
+                    if (!state.canBeReplaced() && !state.is(Blocks.RESPAWN_ANCHOR)) continue;
+                    boolean inRange = SettingUtils.getPlaceRange() == SettingUtils.getPlaceWallsRange()
+                        ? SettingUtils.inPlaceRangeNoTrace(cursor) : SettingUtils.inPlaceRange(cursor);
+                    if (inRange) result.add(cursor.immutable());
+                }
+            }
+        }
+        return result.toArray(new BlockPos[0]);
+    }
+
+    private void calculateOptimized() {
+        if (!pauseCheck()) return;
+        long deadline = System.nanoTime() + (long) (calculationBudget.get() * 1_000_000);
+        while (lastIndex < length) {
+            BlockPos pos = blocks[lastIndex++];
+            BlockState state = mc.level.getBlockState(pos);
+            boolean anchor = state.is(Blocks.RESPAWN_ANCHOR);
+            if ((anchor || state.canBeReplaced()) && inRangeToTargets(pos)) {
+                PlaceData data = anchor ? interactionData(pos) : SettingUtils.getPlaceData(pos);
+                if (data.valid() && (anchor || !occupied(pos))) {
+                    double damage = getDmg(pos);
+                    if (damage >= bestDmg && damage >= minDmg.get()) {
+                        double self = damage(mc.player, pos, false);
+                        if (dmgCheck(damage, self)) {
+                            bestDmg = damage;
+                            calcPos = pos;
+                            calcData = data;
+                        }
+                    }
+                }
+            }
+            if (System.nanoTime() >= deadline) break;
+        }
+    }
+
+    private boolean occupied(BlockPos pos) {
+        return EntityUtils.intersectsWithEntity(new AABB(pos), entity -> !(entity instanceof ItemEntity));
+    }
+
+    private double damage(Player player, BlockPos pos, boolean ignoreTerrain) {
+        return correctedDamage.get()
+            ? BODamageUtils.correctedAnchorDamage(player, player.getBoundingBox(), Vec3.atCenterOf(pos), pos, ignoreTerrain)
+            : BODamageUtils.anchorDamage(player, player.getBoundingBox(), Vec3.atCenterOf(pos), pos, ignoreTerrain);
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST)
     private void onTickPre(TickEvent.Post event) {
+        if (!prepareCalculation()) return;
+        if (optimizedCalculation.get()) {
+            optimizedTick();
+            return;
+        }
         calculate(length - 1);
         renderPos = calcPos;
         placePos = calcPos;
@@ -186,6 +338,7 @@ public class AnchorAuraPlus extends BlackOutModule {
 
     @EventHandler(priority = EventPriority.HIGHEST)
     private void onRender(Render3DEvent event) {
+        if (!prepareCalculation()) return;
         double delta = (System.currentTimeMillis() - lastTime) / 1000f;
         timer += delta;
         lastTime = System.currentTimeMillis();
@@ -206,7 +359,8 @@ public class AnchorAuraPlus extends BlackOutModule {
         toRemove.forEach(anchors::remove);
 
         int index = Math.min((int) Math.ceil((System.currentTimeMillis() - tickTime) / 50f * length), length - 1);
-        calculate(index);
+        if (optimizedCalculation.get()) calculateOptimized();
+        else calculate(index);
 
         if (renderPos != null && pauseCheck()) {
             event.renderer.box(renderPos, color.get(), lineColor.get(), shapeMode.get(), 0);
@@ -227,7 +381,7 @@ public class AnchorAuraPlus extends BlackOutModule {
             pos = blocks[i];
 
             dmg = getDmg(pos);
-            self = BODamageUtils.anchorDamage(mc.player, mc.player.getBoundingBox(), Vec3.atCenterOf(pos), pos, false);
+            self = damage(mc.player, pos, false);
 
             if (!dmgCheck(dmg, self)) {
                 continue;
@@ -259,6 +413,7 @@ public class AnchorAuraPlus extends BlackOutModule {
 
             closest = null;
             for (Player player : mc.level.players()) {
+                if (optimizedCalculation.get() && (!player.isAlive() || player.isRemoved())) continue;
                 if (players.contains(player) || Friends.get().isFriend(player) || player == mc.player) {
                     continue;
                 }
@@ -312,6 +467,13 @@ public class AnchorAuraPlus extends BlackOutModule {
 
     private boolean inRangeToTargets(BlockPos pos) {
         for (Player target : targets) {
+            if (optimizedCalculation.get()) {
+                double dx = target.getX() - pos.getX() - 0.5;
+                double dy = target.getY() + 0.5 - pos.getY();
+                double dz = target.getZ() - pos.getZ() - 0.5;
+                if (dx * dx + dy * dy + dz * dz < 3.5 * 3.5) return true;
+                continue;
+            }
             if (target.position().add(0, 1, 0).distanceTo(Vec3.atCenterOf(pos)) < 3.5) return true;
         }
         return false;
@@ -319,8 +481,22 @@ public class AnchorAuraPlus extends BlackOutModule {
 
     private void update() {
         if (placePos == null || placeData == null || !placeData.valid()) return;
+        if (safeDetonation.get() && mc.level.environmentAttributes().getValue(net.minecraft.world.attribute.EnvironmentAttributes.RESPAWN_ANCHOR_WORKS, placePos == null ? mc.player.blockPosition() : placePos)) return;
 
         Anchor anchor = getAnchor(placePos);
+        if (revalidateActions.get()) {
+            if (!SettingUtils.inPlaceRange(placePos)) return;
+            if (anchor.state == AnchorState.Air) {
+                if (!mc.level.getBlockState(placePos).canBeReplaced() || occupied(placePos)) return;
+                placeData = SettingUtils.getPlaceData(placePos);
+                if (!placeData.valid()) return;
+            }
+            if (anchor.state != AnchorState.Anchor) {
+                double enemy = getDmg(placePos);
+                double self = damage(mc.player, placePos, false);
+                if (enemy < minDmg.get() || self > maxDmg.get() || !(enemy / self >= minRatio.get())) return;
+            }
+        }
 
         if (logicMode.get() == LogicMode.PlaceBreak) {
             switch (anchor.state) {
@@ -382,7 +558,9 @@ public class AnchorAuraPlus extends BlackOutModule {
     }
 
     private void place(InteractionHand hand) {
-        placeBlock(hand, Vec3.atCenterOf(placeData.pos()), placeData.dir(), placeData.pos());
+        Vec3 hit = Vec3.atCenterOf(placeData.pos());
+        if (accurateFacing.get()) hit = hit.add(placeData.dir().getStepX() * 0.5, placeData.dir().getStepY() * 0.5, placeData.dir().getStepZ() * 0.5);
+        placeBlock(hand, hit, placeData.dir(), placeData.pos());
 
         if (placeSwing.get()) clientSwing(placeHand.get(), hand);
     }
@@ -393,6 +571,95 @@ public class AnchorAuraPlus extends BlackOutModule {
         }
         BlockState state = mc.level.getBlockState(pos);
         return new Anchor(state.getBlock() == Blocks.RESPAWN_ANCHOR ? state.getValue(BlockStateProperties.RESPAWN_ANCHOR_CHARGES) < 1 ? AnchorState.Anchor : AnchorState.Loaded : AnchorState.Air, state.getBlock() == Blocks.RESPAWN_ANCHOR ? state.getValue(BlockStateProperties.RESPAWN_ANCHOR_CHARGES) : 0, System.currentTimeMillis());
+    }
+
+    @EventHandler
+    private void onBlockUpdate(PacketEvent.Receive event) {
+        if (!reconcileAnchors.get()) return;
+        // Receive callbacks may run on Netty; mutate the prediction map on the client thread.
+        if (event.packet instanceof ClientboundBlockUpdatePacket packet) {
+            BlockPos pos = packet.getPos().immutable();
+            Object world = mc.level;
+            BlockState state = packet.getBlockState();
+            mc.execute(() -> { if (isActive() && reconcileAnchors.get() && mc.level == world) reconcileAnchor(pos, state); });
+        } else if (event.packet instanceof ClientboundSectionBlocksUpdatePacket packet) {
+            Map<BlockPos, BlockState> changed = new HashMap<>();
+            packet.runUpdates((pos, state) -> changed.put(pos.immutable(), state));
+            Object world = mc.level;
+            mc.execute(() -> { if (isActive() && reconcileAnchors.get() && mc.level == world) changed.forEach(this::reconcileAnchor); });
+        }
+    }
+
+    private void reconcileAnchor(BlockPos pos, BlockState state) {
+        Anchor prediction = anchors.get(pos);
+        if (prediction == null) return;
+        if (state.is(Blocks.RESPAWN_ANCHOR)) {
+            int charges = state.getValue(BlockStateProperties.RESPAWN_ANCHOR_CHARGES);
+            // Older placement/charge acknowledgements must not undo a newer prediction.
+            if (prediction.state != AnchorState.Air && charges >= prediction.charges) anchors.remove(pos);
+        } else if (prediction.state == AnchorState.Air || !state.canBeReplaced()) {
+            anchors.remove(pos);
+        }
+    }
+
+    private Direction interactionDirection(BlockPos pos) {
+        if (!accurateFacing.get()) return SettingUtils.getPlaceOnDirection(pos);
+        GlobalSettingsConfig config = GlobalSettingsConfig.get();
+        Direction best = null;
+        double distance = Double.POSITIVE_INFINITY;
+        for (Direction dir : Direction.values()) {
+            int maxHeight = switch (config.facingMaxHeight.get()) {
+                case Old -> 255;
+                case New -> 319;
+                case Disabled -> 1000;
+            };
+            if (pos.relative(dir).getY() >= maxHeight) continue;
+            if (config.facingUnblocked.get() && !mc.level.getBlockState(pos.relative(dir)).isAir()) continue;
+            if (config.facingStrictDir.get() && !OLEPOSSUtils.strictDir(pos, dir)) continue;
+            double candidate = mc.player.getEyePosition().distanceToSqr(Vec3.atCenterOf(pos).add(
+                dir.getStepX() * 0.5, dir.getStepY() * 0.5, dir.getStepZ() * 0.5));
+            if (candidate < distance) {
+                best = dir;
+                distance = candidate;
+            }
+        }
+        return best;
+    }
+
+    private PlaceData interactionData(BlockPos pos) {
+        Direction dir = interactionDirection(pos);
+        return new PlaceData(pos, dir, dir != null);
+    }
+
+    private int inventorySlotId(int inventoryIndex) {
+        for (var slot : mc.player.containerMenu.slots) {
+            if (slot.container == mc.player.getInventory() && slot.getContainerSlot() == inventoryIndex) return slot.index;
+        }
+        return -1;
+    }
+
+    private boolean inventorySwitch(int inventoryIndex) {
+        if (!safeInventory.get()) return BOInvUtils.invSwitch(inventoryIndex);
+        int slotId = inventorySlotId(inventoryIndex);
+        int button = Managers.HOLDING.slot;
+        if (slotId < 0 || inventoryIndex < 0 || inventoryIndex >= 36 || button < 0 || button > 8 || swappedSlot >= 0) return false;
+        swapHandler = mc.player.containerMenu;
+        swappedSlot = slotId;
+        swappedButton = button;
+        mc.gameMode.handleContainerInput(swapHandler.containerId, slotId, button, ContainerInput.SWAP, mc.player);
+        return true;
+    }
+
+    private void inventorySwapBack() {
+        if (!safeInventory.get()) {
+            BOInvUtils.swapBack();
+            return;
+        }
+        if (swappedSlot >= 0 && swapHandler == mc.player.containerMenu) {
+            mc.gameMode.handleContainerInput(swapHandler.containerId, swappedSlot, swappedButton, ContainerInput.SWAP, mc.player);
+        }
+        swappedSlot = -1;
+        swapHandler = null;
     }
 
     private boolean placeUpdate() {
@@ -434,7 +701,7 @@ public class AnchorAuraPlus extends BlackOutModule {
                 }
                 case InvSwitch -> {
                     FindItemResult result = InvUtils.find(Items.RESPAWN_ANCHOR);
-                    switched = BOInvUtils.invSwitch(result.slot());
+                    switched = inventorySwitch(result.slot());
                 }
             }
         }
@@ -453,7 +720,7 @@ public class AnchorAuraPlus extends BlackOutModule {
             switch (switchMode.get()) {
                 case Silent -> InvUtils.swapBack();
                 case PickSilent -> BOInvUtils.pickSwapBack();
-                case InvSwitch -> BOInvUtils.swapBack();
+                case InvSwitch -> inventorySwapBack();
             }
         }
         return true;
@@ -461,7 +728,7 @@ public class AnchorAuraPlus extends BlackOutModule {
 
     private boolean chargeUpdate(BlockPos pos) {
         InteractionHand hand = Managers.HOLDING.isHolding(Items.GLOWSTONE) ? InteractionHand.MAIN_HAND : mc.player.getOffhandItem().getItem() == Items.GLOWSTONE ? InteractionHand.OFF_HAND : null;
-        Direction dir = SettingUtils.getPlaceOnDirection(pos);
+        Direction dir = interactionDirection(pos);
 
         if (dir == null) {
             return false;
@@ -502,7 +769,7 @@ public class AnchorAuraPlus extends BlackOutModule {
                 }
                 case InvSwitch -> {
                     FindItemResult result = InvUtils.find(Items.GLOWSTONE);
-                    switched = BOInvUtils.invSwitch(result.slot());
+                    switched = inventorySwitch(result.slot());
                 }
 
             }
@@ -522,15 +789,16 @@ public class AnchorAuraPlus extends BlackOutModule {
             switch (switchMode.get()) {
                 case Silent -> InvUtils.swapBack();
                 case PickSilent -> BOInvUtils.pickSwapBack();
-                case InvSwitch -> BOInvUtils.swapBack();
+                case InvSwitch -> inventorySwapBack();
             }
         }
         return true;
     }
 
     private boolean explodeUpdate(BlockPos pos) {
+        if (safeDetonation.get()) return explodeSafe(pos);
         InteractionHand hand = !Managers.HOLDING.isHolding(Items.GLOWSTONE) ? InteractionHand.MAIN_HAND : mc.player.getOffhandItem().getItem() != Items.GLOWSTONE ? InteractionHand.OFF_HAND : null;
-        Direction dir = SettingUtils.getPlaceOnDirection(pos);
+        Direction dir = interactionDirection(pos);
 
         if (dir == null) {
             return false;
@@ -571,7 +839,7 @@ public class AnchorAuraPlus extends BlackOutModule {
                 }
                 case InvSwitch -> {
                     FindItemResult result = InvUtils.find(item -> item.getItem() != Items.GLOWSTONE);
-                    switched = BOInvUtils.invSwitch(result.slot());
+                    switched = inventorySwitch(result.slot());
                 }
             }
         }
@@ -590,14 +858,69 @@ public class AnchorAuraPlus extends BlackOutModule {
             switch (switchMode.get()) {
                 case Silent -> InvUtils.swapBack();
                 case PickSilent -> BOInvUtils.pickSwapBack();
-                case InvSwitch -> BOInvUtils.swapBack();
+                case InvSwitch -> inventorySwapBack();
             }
         }
         return true;
     }
 
+    private boolean explodeSafe(BlockPos pos) {
+        if (mc.level.environmentAttributes().getValue(net.minecraft.world.attribute.EnvironmentAttributes.RESPAWN_ANCHOR_WORKS, placePos == null ? mc.player.blockPosition() : placePos)) return false;
+        Direction dir = interactionDirection(pos);
+        if (dir == null) return false;
+        if (SettingUtils.shouldRotate(RotationType.Interact)
+            && !Managers.ROTATION.start(pos, priority, RotationType.Interact, Objects.hash(name + "explode"))) return false;
+
+        AbstractContainerMenu handler = mc.player.containerMenu;
+        int offhandSlot = -1;
+        boolean switchedMain = false;
+        try {
+            if (mc.player.getOffhandItem().is(Items.GLOWSTONE)) {
+                if (switchMode.get() == SwitchMode.Disabled) return false;
+                for (int i = 0; i < 36; i++) {
+                    if (i != Managers.HOLDING.slot && !mc.player.getInventory().getItem(i).is(Items.GLOWSTONE)) {
+                        offhandSlot = inventorySlotId(i);
+                        if (offhandSlot >= 0) break;
+                    }
+                }
+                if (offhandSlot < 0) return false;
+                mc.gameMode.handleContainerInput(handler.containerId, offhandSlot, 40, ContainerInput.SWAP, mc.player);
+            }
+            if (Managers.HOLDING.isHolding(Items.GLOWSTONE)) {
+                FindItemResult result = switch (switchMode.get()) {
+                    case Silent, Normal -> InvUtils.findInHotbar(stack -> !stack.is(Items.GLOWSTONE));
+                    default -> InvUtils.find(stack -> !stack.is(Items.GLOWSTONE));
+                };
+                if (!result.found()) return false;
+                switchedMain = switch (switchMode.get()) {
+                    case Silent, Normal -> InvUtils.swap(result.slot(), true);
+                    case PickSilent -> BOInvUtils.pickSwitch(result.slot());
+                    case InvSwitch -> inventorySwitch(result.slot());
+                    case Disabled -> false;
+                };
+                if (!switchedMain) return false;
+            }
+            interact(pos, dir, InteractionHand.MAIN_HAND);
+            return true;
+        } finally {
+            if (switchedMain) {
+                switch (switchMode.get()) {
+                    case Silent -> InvUtils.swapBack();
+                    case PickSilent -> BOInvUtils.pickSwapBack();
+                    case InvSwitch -> inventorySwapBack();
+                }
+            }
+            if (offhandSlot >= 0 && mc.player.containerMenu == handler) {
+                mc.gameMode.handleContainerInput(handler.containerId, offhandSlot, 40, ContainerInput.SWAP, mc.player);
+            }
+            if (SettingUtils.shouldRotate(RotationType.Interact)) Managers.ROTATION.end(Objects.hash(name + "explode"));
+        }
+    }
+
     private void interact(BlockPos pos, Direction dir, InteractionHand hand) {
-        interactBlock(hand, Vec3.atCenterOf(pos), dir, pos);
+        Vec3 hit = Vec3.atCenterOf(pos);
+        if (accurateFacing.get()) hit = hit.add(dir.getStepX() * 0.5, dir.getStepY() * 0.5, dir.getStepZ() * 0.5);
+        interactBlock(hand, hit, dir, pos);
 
         if (interactSwing.get()) clientSwing(interactHand.get(), hand);
     }
@@ -612,7 +935,9 @@ public class AnchorAuraPlus extends BlackOutModule {
     private double getDmg(BlockPos pos) {
         double highest = -1;
         for (Player target : targets) {
-            highest = Math.max(highest, BODamageUtils.anchorDamage(target, target.getBoundingBox(), Vec3.atCenterOf(pos), pos, true));
+            if ((!optimizedCalculation.get() && !revalidateActions.get()) || (target.isAlive() && !target.isRemoved())) {
+                highest = Math.max(highest, damage(target, pos, true));
+            }
         }
         return highest;
     }
