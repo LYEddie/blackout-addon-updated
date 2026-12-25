@@ -14,7 +14,7 @@
 # Blackout
 An addon for Meteor client that adds a variety of legacy/improved features to the Meteor client
 such as a CrystalAura, BedAura, PacketFly and a lot more of new things to push you above the competition.
-As of now, it supports minecraft 1.20.4 (backport w/ latest features), 1.21.1, 1.21.4, 1.21.5, 1.21.8, 1.21.11, 26.1.2, 26.2 and 26.3, check releases and scroll
+As of now, it supports minecraft 1.20.4 (backport w/ latest features), 1.21.1, 1.21.4, 1.21.5, 1.21.8, 1.21.11, 26.1.2, 26.2, 26.3 and 26.4.1. Check the releases for your Minecraft version.
 
 > **Also check out [Shoreline Addon](https://github.com/LYEddie/shoreline-addon-public)!**
 
