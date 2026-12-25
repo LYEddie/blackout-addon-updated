@@ -129,11 +129,11 @@ public class Keys extends HudElement {
     }
 
     private Color getBGColor(Key k) {
-        return lerpColor(Mth.clamp((k.sinceClick() - renderTime.get() * 1000) / fadeTime.get() / 1000, 0, 1), cbgColor.get(), bgColor.get());
+        return lerpColor(Math.clamp((k.sinceClick() - renderTime.get() * 1000) / fadeTime.get() / 1000, 0, 1), cbgColor.get(), bgColor.get());
     }
 
     private Color getTextColor(Key k) {
-        return lerpColor(Mth.clamp((k.sinceClick() - renderTime.get() * 1000) / fadeTime.get() / 1000, 0, 1), cTextColor.get(), textColor.get());
+        return lerpColor(Math.clamp((k.sinceClick() - renderTime.get() * 1000) / fadeTime.get() / 1000, 0, 1), cTextColor.get(), textColor.get());
     }
 
     private Color lerpColor(double delta, Color s, Color e) {

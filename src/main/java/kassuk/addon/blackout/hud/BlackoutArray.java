@@ -163,7 +163,7 @@ public class BlackoutArray extends HudElement {
     }
 
     private int colorVal(int original, int wave, double f) {
-        return Mth.clamp((int) Math.floor(wave + (original - wave) * f), 0, 255);
+        return Math.clamp((int) Math.floor(wave + (original - wave) * f), 0, 255);
     }
 
     private record Line(String name, String info) {

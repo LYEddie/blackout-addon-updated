@@ -31,17 +31,17 @@ public abstract class PlayerMixin {
         blackoutAddon$attackEntity = target;
     }
 
-    @Redirect(method = "playServerSideSound", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;playSound(Lnet/minecraft/world/entity/Entity;DDDLnet/minecraft/sounds/SoundEvent;Lnet/minecraft/sounds/SoundSource;FF)V"))
-    private void modifyCrystalHitSound(Level instance, Entity except, double x, double y, double z, SoundEvent sound, SoundSource category, float volume, float pitch) {
+    @Redirect(method = "playServerSideSound", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;playSound(Lnet/minecraft/world/entity/Entity;DDDLnet/minecraft/sounds/SoundEvent;Lnet/minecraft/sounds/SoundSource;)V"))
+    private void modifyCrystalHitSound(Level instance, Entity except, double x, double y, double z, SoundEvent sound, SoundSource category) {
         SoundModifier m = Modules.get().get(SoundModifier.class);
 
         if ((Object) this == mc.player && blackoutAddon$attackEntity instanceof EndCrystal && m != null && m.isActive()) {
             if (m.crystalHits.get()) {
-                instance.playSound(except, x, y, z, sound, category, (float) (volume * m.crystalHitVolume.get()), (float) (pitch * m.crystalHitPitch.get()));
+                instance.playSound(except, x, y, z, sound, category, m.crystalHitVolume.get().floatValue(), m.crystalHitPitch.get().floatValue());
             }
             return;
         }
-        instance.playSound(except, x, y, z, sound, category, volume, pitch);
+        instance.playSound(except, x, y, z, sound, category);
     }
 
     @Inject(method = "attack", at = @At("RETURN"))

@@ -29,8 +29,8 @@ import net.minecraft.network.protocol.configuration.ServerboundFinishConfigurati
 import net.minecraft.network.protocol.game.*;
 import net.minecraft.network.protocol.handshake.ClientIntentionPacket;
 import net.minecraft.network.protocol.login.ClientboundCustomQueryPacket;
-import net.minecraft.network.protocol.login.ClientboundHelloPacket;
-import net.minecraft.network.protocol.login.ClientboundLoginCompressionPacket;
+import net.minecraft.network.protocol.login.ClientboundKeyPacket;
+import net.minecraft.network.protocol.login.ClientboundSetupCompressionPacket;
 import net.minecraft.network.protocol.login.ClientboundLoginDisconnectPacket;
 import net.minecraft.network.protocol.login.ClientboundLoginFinishedPacket;
 import net.minecraft.network.protocol.login.ServerboundCustomQueryAnswerPacket;
@@ -184,9 +184,9 @@ public class PacketNames {
         s2c(ClientboundFinishConfigurationPacket.class, "Ready", packet -> "transitionsNetworkState: " + packet.isTerminal());
 
         // login
-        s2c(ClientboundLoginCompressionPacket.class, "LoginCompression", packet -> "compressionThreshold: " + packet.getCompressionThreshold());
+        s2c(ClientboundSetupCompressionPacket.class, "LoginCompression", packet -> "compressionThreshold: " + packet.compressionThreshold());
         s2c(ClientboundLoginDisconnectPacket.class, "LoginDisconnect", packet -> "reason: " + packet.reason());
-        s2c(ClientboundHelloPacket.class, "LoginHello", packet -> "serverId: " + packet.getServerId() + " nonce: " + byteArrToString(packet.getChallenge()));
+        s2c(ClientboundKeyPacket.class, "LoginHello", packet -> "serverId: " + packet.serverId() + " salt: " + packet.salt() + " shouldAuthenticate: " + packet.shouldAuthenticate());
         s2c(ClientboundCustomQueryPacket.class, "LoginQueryRequest", packet -> "queryId: " + packet.transactionId() + " payloadId: " + packet.payload().id());
         s2c(ClientboundLoginFinishedPacket.class, "LoginSuccess", packet -> {
             StringBuilder builder = new StringBuilder("name: " + packet.gameProfile().name() + " id: " + packet.gameProfile().id().toString() + " newNetworkState: " + packet.type().id().toString() + " properties: {");
@@ -320,7 +320,7 @@ public class PacketNames {
         s2c(ClientboundGameEventPacket.class, "GameStateChange", packet -> "value: " + packet.getParam());
         s2c(ClientboundSetHealthPacket.class, "HealthUpdate", packet -> "health: " + packet.getHealth() + " food: " + packet.getFood() + " saturation: " + packet.getSaturation());
         s2c(ClientboundContainerSetContentPacket.class, "Inventory", Object::toString);
-        s2c(ClientboundTakeItemEntityPacket.class, "ItemPickupAnimation", packet -> "entityId: " + packet.getItemId() + " collectorEntityId: " + packet.getPlayerId() + " stackAmount: " + packet.getAmount());
+        s2c(ClientboundTakeItemEntityPacket.class, "ItemPickupAnimation", packet -> "entityId: " + packet.itemId() + " collectorEntityId: " + packet.playerId() + " stackAmount: " + packet.amount());
         s2c(ClientboundLightUpdatePacket.class, "LightUpdate", Object::toString);
         s2c(ClientboundPlayerLookAtPacket.class, "LookAt");
         s2c(ClientboundMapItemDataPacket.class, "MapUpdate", packet -> {

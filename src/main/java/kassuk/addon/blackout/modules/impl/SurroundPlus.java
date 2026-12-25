@@ -414,8 +414,8 @@ public class SurroundPlus extends BlackOutModule {
             double targetX, targetZ;
 
             if (smartCenter.get()) {
-                targetX = Mth.clamp(mc.player.getX(), currentPos.getX() + 0.31, currentPos.getX() + 0.69);
-                targetZ = Mth.clamp(mc.player.getZ(), currentPos.getZ() + 0.31, currentPos.getZ() + 0.69);
+                targetX = Math.clamp(mc.player.getX(), currentPos.getX() + 0.31, currentPos.getX() + 0.69);
+                targetZ = Math.clamp(mc.player.getZ(), currentPos.getZ() + 0.31, currentPos.getZ() + 0.69);
             } else {
                 targetX = currentPos.getX() + 0.5;
                 targetZ = currentPos.getZ() + 0.5;
@@ -597,7 +597,7 @@ public class SurroundPlus extends BlackOutModule {
         if (!(item instanceof BlockItem block)) {return;}
 
         mc.level.setBlockAndUpdate(pos, block.getBlock().defaultBlockState());
-        mc.level.playLocalSound(pos.getX(), pos.getY(), pos.getZ(), SoundEvents.STONE_PLACE, SoundSource.BLOCKS, 1, 1, false);
+        SoundEvents.STONE.placeSound().ifPresent(sound -> mc.level.playLocalSound(pos.getX(), pos.getY(), pos.getZ(), sound.value(), SoundSource.BLOCKS, 1, 1, false));
     }
 
     private void setSupport() {

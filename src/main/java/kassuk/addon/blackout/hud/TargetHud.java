@@ -183,7 +183,7 @@ public class TargetHud extends HudElement {
         double animation = 1;
         float tilt = 0;
         if (blackout) {
-            scaleProgress = Mth.clamp(scaleProgress + (target == null ? -renderer.delta : renderer.delta), 0, 1);
+            scaleProgress = Math.clamp(scaleProgress + (target == null ? -renderer.delta : renderer.delta), 0, 1);
             animation = scaleProgress * scaleProgress * scaleProgress;
             tilt = (float) (Math.max(0, 500 - System.currentTimeMillis() + damageTime) / 500f * damageTilt.get());
         }
@@ -233,12 +233,12 @@ public class TargetHud extends HudElement {
         double barStart = Math.max(renderer.textWidth(health, false, fontScale(0.5)), renderer.textWidth("36.0", false, fontScale(0.5))) + 28;
         if (barAnimation > 0) {
             RoundedRenderer2D.quadRounded(Renderer2D.COLOR, barStart - 3, 77,
-                Mth.clamp(barAnimation / 20, 0, 1) * (width - 30 - barStart) + 6,
+                Math.clamp(barAnimation / 20, 0, 1) * (width - 30 - barStart) + 6,
                 8, healthColor.get(), 3, true);
         }
         if (barAnimation > 20) {
             RoundedRenderer2D.quadRounded(Renderer2D.COLOR, barStart - 3, 77,
-                Mth.clamp((barAnimation - 20) / 16, 0, 1) * (width - 30 - barStart) + 6,
+                Math.clamp((barAnimation - 20) / 16, 0, 1) * (width - 30 - barStart) + 6,
                 8, absorptionColor.get(), 3, true);
         }
     }
@@ -250,7 +250,7 @@ public class TargetHud extends HudElement {
         renderer.text(renderName, 66, 4, textColor.get(), false, fontScale(1));
         renderer.text(Math.round(renderHealth * 10) / 10f + " Dist: " + Math.round(mc.player.distanceTo(target) * 10) / 10f,
             66, 35 - renderer.textHeight(false, fontScale(0.5)) / 2, textColor.get(), false, fontScale(0.5));
-        int progress = (int) Math.ceil(Mth.clamp(renderHealth, 0, 20));
+        int progress = (int) Math.ceil(Math.clamp(renderHealth, 0, 20));
         for (int i = 0; i < 10 && progress > 0; i++, progress -= 2) {
             renderer.quad(66 + i * 16, 22, 6 * Math.min(progress, 2), 6, new Color(204, 204, 0, 255));
         }
@@ -269,7 +269,7 @@ public class TargetHud extends HudElement {
         renderer.text(renderName, 61.5, 3, textColor.get(), false, fontScale(0.75));
         renderer.text(Math.round(renderHealth * 10) / 10f + " Dist: " + Math.round(mc.player.distanceTo(target) * 10) / 10f,
             62.25, (40 - renderer.textHeight(false, fontScale(0.5)) / 2) * 0.75, textColor.get(), false, fontScale(0.375));
-        int progress = (int) Math.ceil(Mth.clamp(renderHealth, 0, 20));
+        int progress = (int) Math.ceil(Math.clamp(renderHealth, 0, 20));
         for (int i = 0; i < 10 && progress > 0; i++, progress -= 2) {
             renderer.quad(61.5 + i * 12, 18, 4.5 * Math.min(progress, 2), 4.5, new Color(204, 204, 0, 255));
         }

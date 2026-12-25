@@ -545,7 +545,7 @@ public class Blocker extends BlackOutModule {
         if (!(item instanceof BlockItem block)) {return;}
 
         mc.level.setBlockAndUpdate(pos, block.getBlock().defaultBlockState());
-        mc.level.playLocalSound(pos.getX(), pos.getY(), pos.getZ(), SoundEvents.STONE_PLACE, SoundSource.BLOCKS, 1, 1, false);
+        SoundEvents.STONE.placeSound().ifPresent(sound -> mc.level.playLocalSound(pos.getX(), pos.getY(), pos.getZ(), sound.value(), SoundSource.BLOCKS, 1, 1, false));
     }
 
     private boolean shouldProtect(ProtectBlock p) {

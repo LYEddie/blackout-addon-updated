@@ -472,21 +472,21 @@ public class AutoMine extends BlackOutModule {
 
         int slot = fastestSlot();
 
-        render = Mth.clamp(getMineTicks(slot, true) == getMineTicks(slot, false) ? render + delta * 2 : render - delta * 2, -2, 2);
+        render = Math.clamp(getMineTicks(slot, true) == getMineTicks(slot, false) ? render + delta * 2 : render - delta * 2, -2, 2);
 
         // Normal Speed
-        double p = 1 - Mth.clamp(minedFor / getMineTicks(slot, false), 0, 1);
+        double p = 1 - Math.clamp(minedFor / getMineTicks(slot, false), 0, 1);
         p = Math.pow(p, animationExp.get());
         p = 1 - p;
 
-        r.box(getRenderBox(p / 2), getColor(startColor.get(), endColor.get(), p, Mth.clamp(render, 0, 1)), getColor(lineStartColor.get(), lineEndColor.get(), p, Mth.clamp(render, 0, 1)), shapeMode.get(), 0);
+        r.box(getRenderBox(p / 2), getColor(startColor.get(), endColor.get(), p, Math.clamp(render, 0, 1)), getColor(lineStartColor.get(), lineEndColor.get(), p, Math.clamp(render, 0, 1)), shapeMode.get(), 0);
 
         // Modified Speed
-        p = 1 - Mth.clamp(minedFor / getMineTicks(slot, true), 0, 1);
+        p = 1 - Math.clamp(minedFor / getMineTicks(slot, true), 0, 1);
         p = Math.pow(p, animationExp.get());
         p = 1 - p;
 
-        r.box(getRenderBox(p / 2), getColor(startColor.get(), endColor.get(), p, Mth.clamp(-render, 0, 1)), getColor(lineStartColor.get(), lineEndColor.get(), p, Mth.clamp(-render, 0, 1)), shapeMode.get(), 0);
+        r.box(getRenderBox(p / 2), getColor(startColor.get(), endColor.get(), p, Math.clamp(-render, 0, 1)), getColor(lineStartColor.get(), lineEndColor.get(), p, Math.clamp(-render, 0, 1)), shapeMode.get(), 0);
     }
 
     private void update() {

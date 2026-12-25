@@ -1,5 +1,5 @@
 plugins {
-    id "net.fabricmc.fabric-loom" version "1.18-SNAPSHOT"
+    id "net.fabricmc.fabric-loom" version "1.20.2"
 }
 
 java {
@@ -33,7 +33,9 @@ dependencies {
 
     // Meteor
     implementation "meteordevelopment:meteor-client:${project.meteor_version}"
-    implementation "meteordevelopment:baritone:${project.baritone_version}"
+    // Meteor has not published Baritone for 26.4.1 yet. Keep its API available
+    // to compile AutoPvp, but do not launch the incompatible 26.3 mod.
+    compileOnly "meteordevelopment:baritone:${project.baritone_version}"
 }
 
 processResources {

@@ -33,7 +33,7 @@ public abstract class MultiPlayerGameModeMixin {
     @Final
     private Minecraft minecraft;
     @Shadow
-    private float destroyTicks;
+    private Direction destroyDirection;
     @Shadow
     private float destroyProgress;
     @Shadow
@@ -48,10 +48,13 @@ public abstract class MultiPlayerGameModeMixin {
 
     @Unique
     private BlockPos position = null;
+    @Unique
+    private Direction blackoutAddon$direction;
 
     @Inject(method = "startDestroyBlock", at = @At("HEAD"))
     private void onAttack(BlockPos pos, Direction direction, CallbackInfoReturnable<Boolean> cir) {
         position = pos;
+        blackoutAddon$direction = direction;
     }
 
     @Redirect(method = "startDestroyBlock", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/MultiPlayerGameMode;startPrediction(Lnet/minecraft/client/multiplayer/ClientLevel;Lnet/minecraft/client/multiplayer/prediction/PredictiveAction;)V", ordinal = 1))
@@ -74,10 +77,11 @@ public abstract class MultiPlayerGameModeMixin {
         } else {
             isDestroying = true;
             destroyBlockPos = position;
+            destroyDirection = blackoutAddon$direction;
             destroyingItem = minecraft.player.getMainHandItem();
             destroyProgress = 0.0F;
-            destroyTicks = 0.0F;
             minecraft.level.destroyBlockProgress(minecraft.player.getId(), destroyBlockPos, getDestroyStage());
+            minecraft.level.addBreakingBlockEffects(destroyBlockPos, destroyDirection, true);
         }
 
         autoMine.onStart(position);

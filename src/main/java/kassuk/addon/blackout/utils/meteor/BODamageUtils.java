@@ -143,7 +143,7 @@ public class BODamageUtils {
         double armor = entity.getArmorValue();
         double f = 2 + entity.getAttributeValue(Attributes.ARMOR_TOUGHNESS) / 4;
 
-        return damage * (1 - Mth.clamp(armor - damage / f, armor * 0.2, 20) / 25);
+        return damage * (1 - Math.clamp(armor - damage / f, armor * 0.2, 20) / 25);
     }
 
     public static double applyResistance(LivingEntity entity, double damage) {
@@ -156,7 +156,7 @@ public class BODamageUtils {
     public static double applyProtection(LivingEntity entity, double damage, boolean explosions) {
         int i = getProtectionAmount(OLEPOSSUtils.armorItems(entity), explosions);
         if (i > 0)
-            damage *= (1 - Mth.clamp(i, 0f, 20f) / 25);
+            damage *= (1 - Math.clamp(i, 0f, 20f) / 25);
 
         return damage;
     }

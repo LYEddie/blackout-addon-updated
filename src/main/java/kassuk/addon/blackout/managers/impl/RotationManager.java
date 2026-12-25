@@ -317,7 +317,7 @@ public class RotationManager {
 
         if (settings.rotationMode(t.type) != GlobalSettingsConfig.RotationCheckMode.StrictRaytrace ||
             NCPRaytracer.raytrace(mc.player.getEyePosition(), t.targetVec, t.box)) {
-            return new Vec3(Mth.clamp(t.targetVec.x + (Math.random() - 0.5) * 0.05, t.box.minX, t.box.maxX), Mth.clamp(t.targetVec.y + (Math.random() - 0.5) * 0.05, t.box.minY, t.box.maxY), Mth.clamp(t.targetVec.z + (Math.random() - 0.5) * 0.05, t.box.minZ, t.box.maxZ));
+            return new Vec3(Math.clamp(t.targetVec.x + (Math.random() - 0.5) * 0.05, t.box.minX, t.box.maxX), Math.clamp(t.targetVec.y + (Math.random() - 0.5) * 0.05, t.box.minY, t.box.maxY), Math.clamp(t.targetVec.z + (Math.random() - 0.5) * 0.05, t.box.minZ, t.box.maxZ));
         }
 
         Vec3 eye = mc.player.getEyePosition();
